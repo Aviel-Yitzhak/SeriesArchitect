@@ -1,0 +1,99 @@
+"""
+Recommendation engine constants: feature weights, thresholds and TMDB
+reference data. Tune the algorithm here without touching code.
+"""
+
+# =====================================
+# Feature Weights (must sum to 1.0)
+# =====================================
+FEATURE_WEIGHTS = {
+    "genres": 0.20,  # Genre overlap (Jaccard similarity)
+    "keywords": 0.20,  # Keywords/themes overlap (Top-K Jaccard)
+    "embedding": 0.30,  # Semantic similarity (AI-based, understands tone/theme)
+    "year_proximity": 0.10,  # Release year proximity
+    "origin_country": 0.08,  # Same production country
+    "popularity": 0.06,  # Similar popularity level
+    "content_rating": 0.03,  # Similar age rating
+    "number_of_seasons": 0.03,  # Similar length
+}
+
+_TOTAL_WEIGHT = sum(FEATURE_WEIGHTS.values())
+assert abs(_TOTAL_WEIGHT - 1.0) < 0.001, f"Weights must sum to 1.0, got {_TOTAL_WEIGHT}"
+
+# =====================================
+# User Rating Settings
+# =====================================
+RATING_LIKE = 1
+RATING_DISLIKE = -1
+
+MIN_LIKES = 5  # Minimum number of likes required
+MIN_TOTAL_RATINGS = 10  # Minimum total ratings (likes + dislikes)
+
+ANCHOR_MULTIPLIER = 2.0  # Weight multiplier for anchor series (is_anchor=True)
+
+# =====================================
+# Similarity & Filtering Settings
+# =====================================
+DISLIKE_EXCLUSION_THRESHOLD = 0.7  # Exclude series with >=0.7 similarity to a dislike
+TOP_N_DEFAULT = 10
+
+# =====================================
+# Feature Calculation Settings
+# =====================================
+TOP_KEYWORDS_COUNT = 10  # Use only N keywords per series
+DECADE_DIFF_MAX = 10  # Series this many years apart get 0 year similarity
+SEASONS_DIFF_MAX = 5  # Series this many seasons apart get 0 length similarity
+
+# =====================================
+# Database Query Limits
+# =====================================
+MAX_CANDIDATES = 10000  # Safety limit on the candidate pool
+
+# =====================================
+# TMDB Reference Data
+# =====================================
+# Users filter by category; each category expands to its TMDB genre ids.
+GENRE_CATEGORIES = {
+    "Action & Adventure": [10759, 37],
+    "Animation": [16],
+    "Comedy": [35],
+    "Crime": [80],
+    "Documentary": [99],
+    "Drama": [18, 10766],  # Drama + Soap Opera
+    "Family": [10751],
+    "Kids": [10762],
+    "News": [10763],
+    "Reality": [10764],
+    "Romance": [10749],
+    "Sci-Fi & Fantasy": [10765],
+    "Talk Show": [10767],
+    "Thriller": [9648],
+    "War & Politics": [10768],
+}
+
+GENRE_ID_TO_NAME = {
+    10759: "Action & Adventure",
+    16: "Animation",
+    35: "Comedy",
+    80: "Crime",
+    99: "Documentary",
+    18: "Drama",
+    10751: "Family",
+    10762: "Kids",
+    9648: "Mystery",
+    10763: "News",
+    10764: "Reality",
+    10749: "Romance",
+    10765: "Sci-Fi & Fantasy",
+    10766: "Soap Opera",
+    10767: "Talk Show",
+    10768: "War & Politics",
+    37: "Western",
+}
+
+LANGUAGE_NAMES = {
+    "en": "English",
+    "he": "Hebrew",
+    "es": "Spanish",
+    "ja": "Japanese",
+}
