@@ -1,0 +1,78 @@
+import pytest
+
+from series_architect.web import routes
+
+
+def test_index_renders_genres(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"Sci-Fi &amp; Fantasy" in response.data
+
+
+def test_parse_filters_expands_genre_categories():
+    filters = routes.parse_filters(
+        {"languages": ["en"], "genres": ["Drama", "Unknown"], "decades": [2010, "bad"]}
+    )
+    assert filters == {"languages": ["en"], "genres": [18, 10766], "decades": [2010]}
+
+
+def test_parse_filters_empty():
+    assert routes.parse_filters({}) == {}
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ({"1396": 1, "1668": -1}, {"1396": 1, "1668": -1}),
+        ({"1396": 2}, None),
+        ({"abc": 1}, None),
+        ({"1396": True}, None),
+        (["1396"], None),
+        (None, None),
+    ],
+)
+def test_parse_ratings(raw, expected):
+    assert routes.parse_ratings(raw) == expected
+
+
+def test_get_series_returns_rows(client, monkeypatch):
+    monkeypatch.setattr(routes.filter_engine, "apply_filters", lambda f: [1, 2])
+    monkeypatch.setattr(
+        routes.db, "fetch_all", lambda q, p: [(1, "Dark", "/p.jpg", "de"), (2, None, None, "en")]
+    )
+    data = client.post("/api/get-series", json={}).get_json()
+    assert data["series"] == [
+        {"tmdb_id": 1, "title": "Dark", "poster": "https://image.tmdb.org/t/p/w500/p.jpg", "language": "de"},
+        {"tmdb_id": 2, "title": "No Title", "poster": None, "language": "en"},
+    ]
+
+
+def test_get_series_hides_internal_errors(client, monkeypatch):
+    def boom(filters):
+        raise RuntimeError("password=hunter2")
+
+    monkeypatch.setattr(routes.filter_engine, "apply_filters", boom)
+    response = client.post("/api/get-series", json={})
+    assert response.status_code == 500
+    assert b"hunter2" not in response.data
+
+
+def test_save_ratings_rejects_bad_payload(client):
+    assert client.post("/api/save-ratings", json={"ratings": {"x": 5}}).status_code == 400
+
+
+def test_recommendations_flow_uses_session(client, monkeypatch):
+    captured = {}
+
+    def fake_recommend(user_ratings, top_n):
+        captured["ratings"] = user_ratings
+        return [{"tmdb_id": 99}]
+
+    monkeypatch.setattr(routes.service, "get_recommendations", fake_recommend)
+
+    assert client.post("/api/get-recommendations").status_code == 400
+    client.post("/api/save-ratings", json={"ratings": {"1396": 1, "1668": -1}})
+    data = client.post("/api/get-recommendations").get_json()
+
+    assert data["recommendations"] == [{"tmdb_id": 99}]
+    assert sorted(captured["ratings"]) == [(1396, 1, False), (1668, -1, False)]

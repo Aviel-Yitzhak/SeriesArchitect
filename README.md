@@ -1,6 +1,6 @@
 # Series Architect
 
-A personalized TV series recommendation system powered by advanced machine learning algorithms and collaborative filtering techniques.
+A personalized TV series recommendation system based on content similarity: genres, keywords, semantic text embeddings and series metadata.
 
 ## Overview
 
@@ -57,8 +57,6 @@ Series Architect follows a clean three-tier architecture:
 
 **Data Processing:**
 - NumPy (Numerical operations)
-- pandas (Data manipulation)
-- scikit-learn (Machine learning utilities)
 
 **External APIs:**
 - TMDB API (The Movie Database)
@@ -72,114 +70,74 @@ Series Architect follows a clean three-tier architecture:
 
 ```
 SeriesArchitect/
-├── src/
-│   ├── data_layer/          # Data management and ETL
-│   │   ├── db_utils.py      # Database utilities
-│   │   ├── etl_processor.py # TMDB API integration
-│   │   ├── data_manager.py  # Catalog maintenance
-│   │   └── DATA_LAYER_README.md
-│   │
-│   ├── logic_layer/         # Recommendation engine
-│   │   ├── recommender.py   # Main recommendation API
-│   │   ├── similarity_engine.py # Similarity calculations
-│   │   ├── feature_builder.py   # Feature extraction
-│   │   ├── filters.py       # Pre-filtering logic
-│   │   ├── config.py        # Configuration constants
-│   │   └── LOGIC_LAYER_README.md
-│   │
-│   └── ui_layer/            # Web interface
-│       ├── app.py           # Flask application
-│       ├── templates/       # HTML templates
-│       ├── static/          # CSS, JS, assets
-│       └── UI_LAYER_README.md
-│
-├── requirements.txt         # Python dependencies
-└── README.md               # This file
+├── src/series_architect/
+│   ├── config.py            # Settings from environment / .env (pydantic-settings)
+│   ├── db.py                # PostgreSQL connection pool + query helpers
+│   ├── logging_config.py
+│   ├── etl/                 # TMDB ingestion
+│   │   ├── tmdb.py          # Fetch one series from TMDB, upsert into the DB
+│   │   ├── catalog.py       # CLI: expand catalog by language / refresh all
+│   │   └── embeddings.py    # Offline semantic embeddings
+│   ├── recommender/         # Recommendation engine
+│   │   ├── service.py       # Public API: get_recommendations()
+│   │   ├── similarity.py    # User profile, dislike exclusion, scoring
+│   │   ├── features.py      # Per-feature similarity functions
+│   │   ├── filters.py       # SQL candidate pre-filtering
+│   │   └── constants.py     # Weights, thresholds, TMDB reference data
+│   ├── evaluation/
+│   │   └── benchmark.py     # Compare results with TMDB "similar"
+│   └── web/                 # Flask app (factory + blueprint, templates, static)
+├── tests/                   # pytest suite
+├── .github/workflows/ci.yml # Lint + tests on every push / PR
+├── pyproject.toml
+└── requirements.txt         # Runtime dependencies
 ```
 
 ## Installation
 
 ### Prerequisites
 
-- Python 3.11 or higher
-- PostgreSQL 12 or higher
-- TMDB API key (free from themoviedb.org)
+- Python 3.11+
+- PostgreSQL 15+
+- A free TMDB API read access token
 
-### 1. Clone the Repository
+### Setup
 
 ```bash
 git clone https://github.com/aviel-yitzhak/SeriesArchitect.git
 cd SeriesArchitect
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scriptsctivate
+pip install -e ".[dev]"
+cp .env.example .env             # then fill in the values
 ```
 
-### 2. Install Dependencies
+To get a TMDB token: create an account at [themoviedb.org](https://www.themoviedb.org/),
+go to Settings → API and copy the "API Read Access Token".
+
+### Populate the catalog
 
 ```bash
-pip install -r requirements.txt
+series-catalog expand en --pages 5   # top 100 English-language series
+series-catalog expand ko --pages 3
+series-catalog repair                # refresh every series already stored
 ```
 
-### 3. Database Setup
-
-Create the PostgreSQL database:
+Optional semantic embeddings (downloads a ~470MB model):
 
 ```bash
-createdb series_architect
-psql -d series_architect -f src/data_layer/series_architect_backup.sql
-```
-
-### 4. Environment Configuration
-
-Create a `.env` file in `src/data_layer/`:
-
-```env
-# TMDB API
-TMDB_TOKEN=your_tmdb_bearer_token_here
-
-# Database
-DB_HOST=localhost
-DB_NAME=series_architect
-DB_USER=postgres
-DB_PASS=your_password_here
-```
-
-To get a TMDB API token:
-1. Create a free account at [themoviedb.org](https://www.themoviedb.org/)
-2. Go to Settings → API
-3. Request an API key (choose "Developer" option)
-4. Copy the "API Read Access Token" (Bearer token)
-
-### 5. Initial Data Population
-
-Populate the database with series data:
-
-```bash
-cd src/data_layer
-python data_manager.py
-```
-
-You can modify `data_manager.py` to import specific languages:
-
-```python
-# Example: Import top 100 English series
-update_catalog_by_language('en', pages=5)
-
-# Import top 60 Korean series
-update_catalog_by_language('ko', pages=3)
-
-# Import top 40 Japanese series
-update_catalog_by_language('ja', pages=2)
+pip install -e ".[embeddings]"
+python -m series_architect.etl.embeddings
 ```
 
 ## Running the Application
 
-### Start the Flask Server
-
 ```bash
-cd src/ui_layer
-python app.py
+flask --app "series_architect.web:create_app()" run --debug
 ```
 
-The application will be available at `http://localhost:5000`
+The application will be available at `http://localhost:5000`.
+In production it runs under gunicorn (see `Procfile`).
 
 ### Usage Flow
 
@@ -205,13 +163,14 @@ The application will be available at `http://localhost:5000`
 
 Series Architect uses a weighted feature similarity approach:
 
-1. **Feature Extraction**: Each series is represented as a feature vector containing:
-   - Genre overlap (30% weight)
-   - Keywords similarity (35% weight)
+1. **Feature Similarity**: Every pair of series is compared on:
+   - Semantic embedding similarity (30% weight)
+   - Genre overlap (20% weight)
+   - Keywords overlap (20% weight)
    - Year proximity (10% weight)
-   - Origin country (10% weight)
-   - Popularity level (8% weight)
-   - Content rating (4% weight)
+   - Origin country (8% weight)
+   - Popularity level (6% weight)
+   - Content rating (3% weight)
    - Number of seasons (3% weight)
 
 2. **User Profile Building**: 
@@ -235,27 +194,8 @@ Series Architect uses a weighted feature similarity approach:
 
 ### Configuration
 
-All algorithm parameters are configurable in `src/logic_layer/config.py`:
-
-```python
-# Feature weights (must sum to 1.0)
-FEATURE_WEIGHTS = {
-    'genres': 0.30,
-    'keywords': 0.35,
-    'year_proximity': 0.10,
-    'origin_country': 0.10,
-    'popularity': 0.08,
-    'content_rating': 0.04,
-    'number_of_seasons': 0.03
-}
-
-# Minimum requirements
-MIN_LIKES = 5
-MIN_TOTAL_RATINGS = 10
-
-# Dislike exclusion threshold
-DISLIKE_EXCLUSION_THRESHOLD = 0.7
-```
+All algorithm parameters (feature weights, minimum ratings, the dislike exclusion threshold)
+live in `src/series_architect/recommender/constants.py`.
 
 ## Database Schema
 
@@ -272,41 +212,19 @@ The system uses 7 main tables:
 - `series_keywords` - Series-to-keyword mapping
 - `series_availability` - Series availability per provider/country
 
-See `src/data_layer/DATA_LAYER_README.md` for complete schema details.
 
 ## Performance Optimization
 
 - **Caching**: Series data, genres, and keywords are cached in memory
 - **Batch Queries**: Database queries are optimized to fetch in batches
 - **Pre-filtering**: Reduces candidate pool before expensive similarity calculations
-- **Indexed Lookups**: Database indexes on frequently queried columns
-
-## Maintenance
-
-### Update Existing Series
-
-Update all series with latest TMDB data:
-
-```bash
-cd src/data_layer
-python -c "from data_manager import run_maintenance_repair; run_maintenance_repair()"
-```
-
-### Add More Series
-
-Expand catalog with additional languages:
-
-```bash
-cd src/data_layer
-python -c "from data_manager import update_catalog_by_language; update_catalog_by_language('es', pages=3)"
-```
 
 ## API Reference
 
 ### Main Recommendation Function
 
 ```python
-from logic_layer.recommender import get_recommendations
+from series_architect.recommender.service import get_recommendations
 
 user_ratings = [
     (1396, 1, True),   # Breaking Bad - Like (Anchor)
@@ -328,31 +246,16 @@ recommendations = get_recommendations(
 )
 ```
 
-See `src/logic_layer/LOGIC_LAYER_README.md` for complete API documentation.
-
 ## Development
 
-### Running Tests
-
 ```bash
-cd src/logic_layer
-python test_recommendations.py
+pytest                      # run the test suite
+ruff format src tests       # format
+ruff check src tests        # lint
+python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 ```
 
-### Benchmarking
-
-```bash
-cd src/logic_layer
-python benchmark.py
-```
-
-### Debug Mode
-
-Enable verbose logging in `src/logic_layer/config.py`:
-
-```python
-DEBUG_MODE = True
-```
+Set `LOG_LEVEL=DEBUG` in `.env` to see per-pair similarity scores.
 
 ## Known Limitations
 

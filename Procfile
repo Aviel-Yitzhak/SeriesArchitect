@@ -1,1 +1,1 @@
-web: gunicorn --chdir src/ui_layer app:app --pythonpath src/logic_layer:src/data_layer --timeout 120 --workers 1
+web: gunicorn --pythonpath src "series_architect.web:create_app()" --timeout 120 --workers 1

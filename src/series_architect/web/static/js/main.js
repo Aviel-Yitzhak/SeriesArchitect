@@ -264,7 +264,10 @@ function filterDisplayedSeries() {
 
     if (state.displayedSeries.length === 0 && state.searchQuery) {
         const grid = document.getElementById('series-grid');
-        grid.innerHTML = `<div class="loading">No series found for "${state.searchQuery}"</div>`;
+        const message = document.createElement('div');
+        message.className = 'loading';
+        message.textContent = `No series found for "${state.searchQuery}"`;
+        grid.replaceChildren(message);
     }
 }
 
