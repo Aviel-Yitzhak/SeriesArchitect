@@ -274,13 +274,10 @@ Set `LOG_LEVEL=DEBUG` in `.env` to see per-pair similarity scores.
 - **Social Features**: Share recommendations with friends
 - **Watch History Integration**: Import from streaming services
 
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
 ## License
 
-This project is licensed under the MIT License.
+Copyright © 2026 Aviel Yitzhak. All rights reserved.
+This is proprietary software; no license is granted to use, copy, modify or distribute it.
 
 ## Attribution
 
