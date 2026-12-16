@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, current_app, jsonify, render_template, request, session
 
 from series_architect import db
+from series_architect.posthog_logs import get_export_logger
 from series_architect.recommender import filters as filter_engine
 from series_architect.recommender import service
 from series_architect.recommender.constants import GENRE_CATEGORIES, RATING_DISLIKE, RATING_LIKE
@@ -23,6 +24,17 @@ POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 @bp.route("/")
 def index():
     return render_template("index.html", genres=list(GENRE_CATEGORIES.keys()))
+
+
+def capture_event(event: str, properties: dict[str, Any]) -> None:
+    """Send a personless PostHog event; the app has no user accounts. Never raises."""
+    client = current_app.extensions.get("posthog")
+    if client is None:
+        return
+    try:
+        client.capture(event, properties=properties)
+    except Exception:
+        logger.debug("PostHog capture failed for %s", event, exc_info=True)
 
 
 @bp.route("/screen-3")
@@ -63,6 +75,15 @@ def get_series():
         }
         for tmdb_id, title, poster, language in rows
     ]
+    capture_event(
+        "series_filtered",
+        {
+            "language_count": len(filters.get("languages", [])),
+            "genre_filter_count": len(data.get("genres") or []),
+            "decade_count": len(filters.get("decades", [])),
+            "result_count": len(series_list),
+        },
+    )
     return jsonify({"series": series_list})
 
 
@@ -74,6 +95,14 @@ def save_ratings():
         return jsonify({"success": False, "error": "Invalid ratings"}), 400
     session["ratings"] = ratings
     logger.info("Saved %d ratings to session", len(ratings))
+    capture_event(
+        "ratings_saved",
+        {
+            "rating_count": len(ratings),
+            "like_count": sum(1 for r in ratings.values() if r == RATING_LIKE),
+            "dislike_count": sum(1 for r in ratings.values() if r == RATING_DISLIKE),
+        },
+    )
     return jsonify({"success": True})
 
 
@@ -88,8 +117,19 @@ def get_recommendations():
         recommendations = service.get_recommendations(user_ratings=user_ratings, top_n=RECOMMENDATIONS_COUNT)
     except Exception:
         logger.exception("Failed to compute recommendations")
+        get_export_logger().error(
+            "recommendation computation failed", extra={"rating_count": len(user_ratings)}
+        )
         return jsonify({"recommendations": [], "error": "Could not compute recommendations"}), 500
 
+    get_export_logger().info(
+        "recommendations generated",
+        extra={"rating_count": len(user_ratings), "recommendation_count": len(recommendations)},
+    )
+    capture_event(
+        "recommendations_generated",
+        {"rating_count": len(user_ratings), "recommendation_count": len(recommendations)},
+    )
     return jsonify({"recommendations": recommendations})
 
 

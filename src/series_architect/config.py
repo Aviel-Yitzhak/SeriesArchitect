@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     secret_key: SecretStr | None = None
     log_level: str = "INFO"
 
+    # PostHog (optional: analytics stay off when no token is configured)
+    posthog_project_token: str | None = None
+    posthog_host: str = "https://eu.i.posthog.com"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import atexit
 import logging
 import secrets
 from typing import Any
 
 from flask import Flask
+from posthog import Posthog
+from posthog.integrations.flask import PosthogFlaskIntegration
 
 from series_architect.config import get_settings
 from series_architect.logging_config import configure_logging
+from series_architect.posthog_logs import get_export_logger, setup_posthog_logs
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +37,32 @@ def create_app(overrides: dict[str, Any] | None = None) -> Flask:
     )
     if overrides:
         app.config.update(overrides)
+
+    # Build the PostHog client once, before blueprint registration. Without a token, analytics
+    # stay off (app.extensions["posthog"] is None) instead of passing an empty key to the SDK.
+    token = (settings.posthog_project_token or "").strip()
+    if token:
+        posthog_client = Posthog(
+            token,
+            host=settings.posthog_host,
+            enable_exception_autocapture=True,
+            debug=bool(app.debug),
+        )
+        # Single global error boundary: reports unhandled route exceptions to PostHog.
+        PosthogFlaskIntegration(app, client=posthog_client, capture_exceptions=True)
+        atexit.register(posthog_client.shutdown)
+        app.extensions["posthog"] = posthog_client
+        # Export only the dedicated PostHog logger; existing app loggers are not exported.
+        if setup_posthog_logs(token, settings.posthog_host):
+            get_export_logger().info("series_architect_app_started", extra={"debug": bool(app.debug)})
+    else:
+        app.extensions["posthog"] = None
+        if app.debug or settings.log_level.upper() == "DEBUG":
+            logger.warning(
+                "POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, "
+                "this causes events to be silently missed. This error stops appearing once "
+                "POSTHOG_PROJECT_TOKEN is configured"
+            )
 
     from series_architect.web.routes import bp
 
