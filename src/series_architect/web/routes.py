@@ -19,6 +19,36 @@ bp = Blueprint("main", __name__)
 RECOMMENDATIONS_COUNT = 14
 POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 
+# Below this many series the product is effectively broken (empty rating screen).
+MIN_HEALTHY_CATALOG = 100
+
+
+@bp.route("/health")
+def health():
+    """
+    Liveness + data check, polled by the keep-alive workflow.
+
+    Querying the database on every poll also keeps the free Supabase project
+    from being paused for inactivity. Returns 503 when the database is
+    unreachable or the catalog is (nearly) empty, so the workflow fails and
+    GitHub emails the repo owner.
+    """
+    try:
+        rows = db.fetch_all("SELECT COUNT(*) FROM series")
+        catalog_size = int(rows[0][0])
+    except Exception:
+        logger.exception("Health check: database query failed")
+        return jsonify({"status": "error", "database": "unreachable"}), 503
+
+    healthy = catalog_size >= MIN_HEALTHY_CATALOG
+    body = {
+        "status": "ok" if healthy else "degraded",
+        "database": "ok",
+        "catalog_size": catalog_size,
+        "min_catalog_size": MIN_HEALTHY_CATALOG,
+    }
+    return jsonify(body), 200 if healthy else 503
+
 
 @bp.route("/")
 def index():

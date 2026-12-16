@@ -76,3 +76,27 @@ def test_recommendations_flow_uses_session(client, monkeypatch):
 
     assert data["recommendations"] == [{"tmdb_id": 99}]
     assert sorted(captured["ratings"]) == [(1396, 1, False), (1668, -1, False)]
+
+
+def test_health_ok(client, monkeypatch):
+    monkeypatch.setattr(routes.db, "fetch_all", lambda q: [(250,)])
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json()["catalog_size"] == 250
+
+
+def test_health_empty_catalog_is_unhealthy(client, monkeypatch):
+    monkeypatch.setattr(routes.db, "fetch_all", lambda q: [(0,)])
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.get_json()["status"] == "degraded"
+
+
+def test_health_database_down_hides_details(client, monkeypatch):
+    def boom(q):
+        raise RuntimeError("password=hunter2")
+
+    monkeypatch.setattr(routes.db, "fetch_all", boom)
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert b"hunter2" not in response.data
