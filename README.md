@@ -1,292 +1,162 @@
 # Series Architect
 
-A personalized TV series recommendation system based on content similarity: genres, keywords, semantic text embeddings and series metadata.
+**Tell it what you like and get TV series picked for your taste, from a catalog built around what Israeli viewers can stream.**
 
-## Overview
+**[Try it live → series-recommender.onrender.com](https://series-recommender.onrender.com/)**
+<sub>Free hosting: the first load after a quiet spell can take up to a minute.</sub>
 
-Series Architect is a three-tier application that helps users discover TV series tailored to their unique tastes. Unlike simple genre-based recommendations, it uses a sophisticated similarity engine that analyzes multiple dimensions including genres, keywords, release years, production countries, popularity metrics, content ratings, and series length.
+![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
 
-The system learns from user preferences (likes and dislikes) to generate personalized recommendations while intelligently filtering out series similar to those disliked.
+---
 
-## Key Features
+## The problem
 
-- **Multi-Factor Similarity Analysis**: Combines 7 different feature dimensions with configurable weights
-- **Smart Filtering**: Pre-filters catalog by language, genre, decade, and status before recommendation
-- **Dislike-Based Exclusion**: Automatically excludes series similar to user dislikes
-- **Anchor Series Support**: Allows marking key reference series for stronger weighting
-- **Real-Time TMDB Integration**: Keeps catalog updated with latest series data
-- **Dual Language Support**: Displays titles in both Hebrew and English
-- **Israeli Streaming Focus**: Shows availability on Israeli streaming platforms
+Choosing the next series takes longer than it should. Every streaming service recommends only from its own library, while most Israeli households pay for two or three (Netflix, Disney+, HOT, yes, Apple TV+...). "Similar titles" lists often go by genre alone, so liking *Breaking Bad* gets you every crime drama. And on top of all that, you still have to work out where a show is actually available.
 
-## Architecture
+## Who it's for
 
-Series Architect follows a clean three-tier architecture:
+People in Israel who watch series on more than one service, know what they like, and want a short list of good candidates without scrolling three apps.
+
+## How it works
+
+1. **Narrow it down (optional).** Filter by language (English, Hebrew, Spanish, Japanese), decade and genre.
+2. **Rate what you know.** Thumbs up or down on series you've watched. The bar at the bottom tracks your likes.
+3. **Get 14 picks.** Each card opens details, and each pick can be rated as a good or bad recommendation.
+
+![Recommendations: 14 picks, each with feedback buttons](docs/screenshots/recommendations.jpg)
+
+Under the hood, every series in the catalog (currently 775) is compared to a profile built from your likes, on eight signals:
+
+| Signal | Weight | Why it's there |
+| --- | --- | --- |
+| Semantic similarity of the plot and themes | 30% | Catches tone and premise that genre tags miss |
+| Genres | 20% | The baseline signal |
+| Keywords | 20% | Specific themes (heist, small town, anti-hero) |
+| Release year | 10% | Production style changes over the decades |
+| Country of origin | 8% | Language and storytelling traditions |
+| Popularity | 6% | Keeps niche fans away from blockbusters, and the other way round |
+| Age rating | 3% | A family show is a poor match for a violent one |
+| Number of seasons | 3% | Commitment level |
+
+Series that are too similar to something you **disliked** (similarity of 0.7 or more) are removed, even if they score well otherwise.
+
+## Product decisions
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| **Content-based, not collaborative filtering** | There is no user base to learn from yet. Content similarity works from the first visitor. | Less serendipity: it won't surface "people like you also loved..." surprises |
+| **Ask for ratings first, no sign-up** | Zero friction to try it, and there's no account data to protect | Ratings live in the session only; nothing is remembered between visits |
+| **A minimum number of likes before recommending** | Fewer likes produce a noisy profile and weak picks | Possible drop-off before users see any value. This is the first hypothesis I'm testing (below). |
+| **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
+| **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
+
+## What I measure
+
+Product analytics run on PostHog, with events sent from the browser so that each visitor's steps link into one funnel. There are no session recordings, and Do Not Track is respected.
+
+- **North star: the share of recommendations rated as good picks.** It measures the thing the product promises.
+- **Activation funnel:** landing → filters → rating → reaching the like threshold → seeing recommendations. It shows where people give up.
+
+Every 10 minutes an automated health check confirms that the site, the database and the catalog are up, and it emails me when one isn't. It was added after I found that the live site had been running an old version for two weeks without anyone noticing (details in the changelog below).
+
+## Roadmap
+
+**Now: learning from users.** I'm collecting funnel data and running short interviews with users. The hypotheses being tested:
+
+1. Requiring 10 likes before any recommendation drives people away.
+2. "Where can I watch it?" matters as much as the pick itself.
+3. Picks are too predictable (series users already know).
+4. Nothing brings users back for a second visit.
+
+**Next:** the feature with the strongest evidence from that research. The leading candidates are showing Israeli streaming availability on every pick and a shorter onboarding. It will come with a written PRD and a before/after comparison of the north-star metric.
+
+**Later:** saved lists and accounts, collaborative signals once there are enough users, and regions beyond Israel.
+
+## Known limitations
+
+- **Streaming availability isn't displayed yet.** The details view shows "Check availability" even though the data exists in the database.
+- **Some series show "No rating yet"** where the TMDB score hasn't been loaded. The weekly catalog refresh fills it in.
+- **The like threshold differs between layers.** The interface asks for 10 likes; the engine needs 5 likes and 10 ratings in total.
+- **Plot summaries appear in Hebrew** in an otherwise English interface when a Hebrew summary exists.
+- **Ratings are kept per session**, so there is no history between visits.
+
+## How this was built
+
+I defined the problem, made the product decisions and set what gets measured. I built the implementation with an AI coding assistant (Claude), reviewing every change before it was merged. Each decision above is mine to explain and defend.
+
+![Details view](docs/screenshots/details.jpg)
+
+---
+
+## Technical overview
+
+A three-layer Flask application:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      UI Layer (Flask)                       │
-│  • Web Interface                                            │
-│  • User Rating Collection                                   │
-│  • Recommendation Display                                   │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│                   Logic Layer (Python)                      │
-│  • Recommendation Engine                                    │
-│  • Similarity Calculations                                  │
-│  • Feature Vector Building                                  │
-│  • User Profile Management                                  │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│                  Data Layer (PostgreSQL)                    │
-│  • TMDB API Integration                                     │
-│  • ETL Processing                                           │
-│  • Database Operations                                      │
-│  • Catalog Management                                       │
-└─────────────────────────────────────────────────────────────┘
+Browser (HTML/CSS/JS, PostHog) ──► Flask web layer ──► Recommendation engine ──► PostgreSQL (Supabase)
+                                                               ▲
+                              TMDB API ──► ETL (catalog, embeddings) ──┘
 ```
 
-### Technology Stack
-
-**Backend:**
-- Python 3.11+
-- Flask 3.1.2 (Web framework)
-- PostgreSQL (Database)
-- psycopg2 (Database driver)
-
-**Data Processing:**
-- NumPy (Numerical operations)
-
-**External APIs:**
-- TMDB API (The Movie Database)
-
-**Frontend:**
-- HTML5/CSS3
-- JavaScript (ES6+)
-- Responsive design
-
-## Project Structure
+**Stack:** Python 3.11, Flask, NumPy, PostgreSQL (Supabase), pgvector embeddings (sentence-transformers), gunicorn on Render, GitHub Actions (CI, health check, weekly catalog refresh), PostHog.
 
 ```
-SeriesArchitect/
-├── src/series_architect/
-│   ├── config.py            # Settings from environment / .env (pydantic-settings)
-│   ├── db.py                # PostgreSQL connection pool + query helpers
-│   ├── logging_config.py
-│   ├── etl/                 # TMDB ingestion
-│   │   ├── tmdb.py          # Fetch one series from TMDB, upsert into the DB
-│   │   ├── catalog.py       # CLI: expand catalog by language / refresh all
-│   │   └── embeddings.py    # Offline semantic embeddings
-│   ├── recommender/         # Recommendation engine
-│   │   ├── service.py       # Public API: get_recommendations()
-│   │   ├── similarity.py    # User profile, dislike exclusion, scoring
-│   │   ├── features.py      # Per-feature similarity functions
-│   │   ├── filters.py       # SQL candidate pre-filtering
-│   │   └── constants.py     # Weights, thresholds, TMDB reference data
-│   ├── evaluation/
-│   │   └── benchmark.py     # Compare results with TMDB "similar"
-│   └── web/                 # Flask app (factory + blueprint, templates, static)
-├── tests/                   # pytest suite
-├── .github/workflows/ci.yml # Lint + tests on every push / PR
-├── pyproject.toml
-└── requirements.txt         # Runtime dependencies
+src/series_architect/
+├── config.py, db.py, logging_config.py, posthog_logs.py
+├── etl/            # TMDB ingestion: tmdb.py, catalog.py (CLI), embeddings.py
+├── recommender/    # service.py (public API), similarity.py, features.py, filters.py, constants.py
+├── evaluation/     # benchmark.py: compares results with TMDB "similar"
+└── web/            # Flask app factory, routes (incl. /health), templates, static
+tests/              # pytest suite
+.github/workflows/  # ci.yml, keep-alive.yml, catalog-refresh.yml
 ```
 
-## Installation
+Algorithm parameters (weights, thresholds, minimum ratings) live in `src/series_architect/recommender/constants.py`.
 
-### Prerequisites
+### Running locally
 
-- Python 3.11+
-- PostgreSQL 15+
-- A free TMDB API read access token
-
-### Setup
+Prerequisites: Python 3.11+, PostgreSQL 15+ with pgvector, and a free [TMDB API](https://www.themoviedb.org/settings/api) read access token.
 
 ```bash
 git clone https://github.com/aviel-yitzhak/SeriesArchitect.git
 cd SeriesArchitect
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scriptsctivate
+python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env             # then fill in the values
-```
+cp .env.example .env               # fill in DB_*, TMDB_TOKEN, SECRET_KEY (PostHog optional)
 
-To get a TMDB token: create an account at [themoviedb.org](https://www.themoviedb.org/),
-go to Settings → API and copy the "API Read Access Token".
+series-catalog expand en --pages 5 # top 100 English-language series
+series-catalog repair              # refresh every stored series
+pip install -e ".[embeddings]" && python -m series_architect.etl.embeddings   # optional, ~470MB model
 
-### Populate the catalog
-
-```bash
-series-catalog expand en --pages 5   # top 100 English-language series
-series-catalog expand ko --pages 3
-series-catalog repair                # refresh every series already stored
-```
-
-Optional semantic embeddings (downloads a ~470MB model):
-
-```bash
-pip install -e ".[embeddings]"
-python -m series_architect.etl.embeddings
-```
-
-## Running the Application
-
-```bash
 flask --app "series_architect.web:create_app()" run --debug
 ```
 
-The application will be available at `http://localhost:5000`.
-In production it runs under gunicorn (see `Procfile`).
-
-### Usage Flow
-
-1. **Select Filters** (Optional)
-   - Choose languages (English, Hebrew, Spanish, Japanese)
-   - Select genres (Drama, Crime, Comedy, etc.)
-   - Pick decades (2000s, 2010s, 2020s)
-
-2. **Rate Series**
-   - Browse series matching your filters
-   - Like (👍) series you enjoy
-   - Dislike (👎) series you don't like
-   - Minimum: 5 likes, 10 total ratings
-
-3. **Get Recommendations**
-   - View personalized recommendations
-   - See similarity scores
-   - Check streaming availability
-
-## How It Works
-
-### Recommendation Algorithm
-
-Series Architect uses a weighted feature similarity approach:
-
-1. **Feature Similarity**: Every pair of series is compared on:
-   - Semantic embedding similarity (30% weight)
-   - Genre overlap (20% weight)
-   - Keywords overlap (20% weight)
-   - Year proximity (10% weight)
-   - Origin country (8% weight)
-   - Popularity level (6% weight)
-   - Content rating (3% weight)
-   - Number of seasons (3% weight)
-
-2. **User Profile Building**: 
-   - Aggregates liked series into a "virtual series"
-   - Anchor series get 2x weight
-   - Disliked series are tracked separately
-
-3. **Similarity Calculation**:
-   - Calculates weighted similarity to user profile
-   - Uses Jaccard similarity for categorical features
-   - Normalized distance for numerical features
-
-4. **Dislike Exclusion**:
-   - Identifies series too similar to dislikes (>0.7 threshold)
-   - Removes them from candidates
-
-5. **Ranking & Results**:
-   - Sorts by similarity score
-   - Returns top N recommendations
-   - Enriches with metadata
-
-### Configuration
-
-All algorithm parameters (feature weights, minimum ratings, the dislike exclusion threshold)
-live in `src/series_architect/recommender/constants.py`.
-
-## Database Schema
-
-The system uses 7 main tables:
-
-**Core Tables:**
-- `series` - Main series catalog
-- `genres` - Genre definitions
-- `keywords` - Keyword/theme definitions
-- `streaming_providers` - Streaming service providers
-
-**Relationship Tables:**
-- `series_genres` - Series-to-genre mapping
-- `series_keywords` - Series-to-keyword mapping
-- `series_availability` - Series availability per provider/country
-
-
-## Performance Optimization
-
-- **Caching**: Series data, genres, and keywords are cached in memory
-- **Batch Queries**: Database queries are optimized to fetch in batches
-- **Pre-filtering**: Reduces candidate pool before expensive similarity calculations
-
-## API Reference
-
-### Main Recommendation Function
-
-```python
-from series_architect.recommender.service import get_recommendations
-
-user_ratings = [
-    (1396, 1, True),   # Breaking Bad - Like (Anchor)
-    (60059, 1, False), # Better Call Saul - Like
-    (1668, -1, False)  # Friends - Dislike
-]
-
-filters = {
-    'languages': ['en'],
-    'status': ['Running', 'Ended'],
-    'decades': [2000, 2010, 2020],
-    'genres': [18, 80]  # Drama, Crime
-}
-
-recommendations = get_recommendations(
-    user_ratings=user_ratings,
-    filters=filters,
-    top_n=10
-)
-```
-
-## Development
+Development:
 
 ```bash
-pytest                      # run the test suite
-ruff format src tests       # format
-ruff check src tests        # lint
+pytest                 # tests
+ruff format src tests  # format
+ruff check src tests   # lint
 python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 ```
 
-Set `LOG_LEVEL=DEBUG` in `.env` to see per-pair similarity scores.
+### Changelog
 
-## Known Limitations
+| Date | Change |
+| --- | --- |
+| 2026-12-16 | Added a health check, failure alerts, the weekly catalog refresh, browser analytics and feedback on recommendations. Fixed production deploys: the Render start command still pointed at the pre-refactor layout, so every deploy since 2026-12-02 had failed while the old version kept serving. |
+| 2026-12-02 | Restructured into a package (`src/series_architect`), with tests and CI |
 
-1. **Single Country Focus**: Currently optimized for Israeli market (streaming providers)
-2. **No User Accounts**: All ratings are session-based (no persistence across sessions)
-3. **Cold Start Problem**: Requires minimum 5 likes to generate recommendations
-4. **Language Limitation**: TMDB data primarily in Hebrew and English
-
-## Future Enhancements
-
-- **User Authentication**: Persistent user accounts and rating history
-- **Collaborative Filtering**: Learn from similar users' preferences
-- **Deep Learning**: Neural network-based embeddings for better similarity
-- **Multi-Country Support**: Configurable streaming provider regions
-- **Mobile App**: Native iOS/Android applications
-- **Social Features**: Share recommendations with friends
-- **Watch History Integration**: Import from streaming services
+---
 
 ## License
 
-Copyright © 2026 Aviel Yitzhak. All rights reserved.
-This is proprietary software; no license is granted to use, copy, modify or distribute it.
+Copyright © 2026 Aviel Yitzhak. All rights reserved. This is proprietary software; no license is granted to use, copy, modify or distribute it.
 
 ## Attribution
 
-This product uses the TMDB API but is not endorsed or certified by TMDB.
-
-Data provided by [The Movie Database (TMDB)](https://www.themoviedb.org/).
+This product uses the TMDB API but is not endorsed or certified by TMDB. Data and posters are provided by [The Movie Database (TMDB)](https://www.themoviedb.org/).
 
 ## Contact
 
-Aviel Yitzhak - [GitHub](https://github.com/aviel-yitzhak)
-
-Project Link: [https://github.com/aviel-yitzhak/SeriesArchitect](https://github.com/aviel-yitzhak/SeriesArchitect)
+Aviel Yitzhak · [GitHub](https://github.com/aviel-yitzhak) · [Project](https://github.com/aviel-yitzhak/SeriesArchitect)
