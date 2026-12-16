@@ -21,11 +21,17 @@ const state = {
     currentPage: 0,
     pageSize: 32,
     loading: false,
-    searchQuery: ''
+    searchQuery: '',
+
+    // Analytics
+    thresholdReported: false
 };
+
+const LIKES_REQUIRED = 10;
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
+    track('landing_viewed', { referrer: document.referrer || null });
     initializeFilters();
     loadInitialSeries();
     setupInfiniteScroll();
@@ -183,6 +189,11 @@ function clearAllFilters() {
  * Apply filters and reload series from server
  */
 function applyFiltersAndReload() {
+    track('filters_applied', {
+        languages: [...state.languages],
+        decades: [...state.decades],
+        genres: [...state.genres]
+    });
     state.currentPage = 0;
     state.displayedSeries = [];
     loadInitialSeries();
@@ -389,6 +400,14 @@ function rateSeries(tmdbId, rating) {
         updateRatingUI(tmdbId, rating);
     }
 
+    const likes = Object.values(state.ratings).filter(r => r === 1).length;
+    track('series_rated', {
+        tmdb_id: tmdbId,
+        rating: state.ratings[tmdbId] === undefined ? 0 : rating,  // 0 = rating removed
+        likes_count: likes,
+        ratings_count: Object.keys(state.ratings).length
+    });
+
     updateCounter();
     updateThumbnails();
     checkContinueButton();
@@ -474,7 +493,14 @@ function checkContinueButton() {
     const likesCount = Object.values(state.ratings).filter(r => r === 1).length;
     const continueBtn = document.getElementById('continue-btn');
 
-    if (likesCount >= 10) {
+    if (likesCount >= LIKES_REQUIRED) {
+        if (!state.thresholdReported) {
+            state.thresholdReported = true;
+            track('rating_threshold_reached', {
+                likes_count: likesCount,
+                ratings_count: Object.keys(state.ratings).length
+            });
+        }
         continueBtn.disabled = false;
         continueBtn.onclick = goToRecommendations;
     } else {

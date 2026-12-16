@@ -67,4 +67,13 @@ def create_app(overrides: dict[str, Any] | None = None) -> Flask:
     from series_architect.web.routes import bp
 
     app.register_blueprint(bp)
+
+    @app.context_processor
+    def inject_analytics() -> dict[str, Any]:
+        # The PostHog project key is public by design (it ships to every browser).
+        return {
+            "posthog_key": (settings.posthog_project_token or "").strip(),
+            "posthog_host": settings.posthog_host,
+        }
+
     return app
