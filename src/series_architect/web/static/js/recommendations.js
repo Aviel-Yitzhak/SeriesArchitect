@@ -4,7 +4,8 @@
 
 // State
 const state = {
-    allRecommendations: []  // All 14 recommendations
+    allRecommendations: [],  // All 14 recommendations
+    feedback: {}             // { tmdb_id: 1 | -1 } - feedback given on this page
 };
 
 // Initialize on load
@@ -31,6 +32,7 @@ function loadRecommendations() {
         }
 
         state.allRecommendations = data.recommendations;
+        track('recommendations_viewed', { count: data.recommendations.length });
 
         // Hide loading, show grid
         document.getElementById('loading').style.display = 'none';
@@ -95,18 +97,63 @@ function createRecommendationCard(series, index) {
     genres.className = 'rec-card-genres';
     genres.textContent = series.genres ? series.genres.slice(0, 2).join(', ') : '';
 
+    // Feedback (north-star metric: share of recommendations users like)
+    const feedback = document.createElement('div');
+    feedback.className = 'rec-feedback';
+    feedback.appendChild(createFeedbackButton(series, index, 1, '👍', 'Good pick'));
+    feedback.appendChild(createFeedbackButton(series, index, -1, '👎', 'Not for me'));
+
     // Assemble
     card.appendChild(posterContainer);
     card.appendChild(title);
     card.appendChild(genres);
+    card.appendChild(feedback);
 
     return card;
+}
+
+/**
+ * Like / dislike button on a recommendation card
+ */
+function createFeedbackButton(series, index, value, label, tooltip) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rec-feedback-btn';
+    btn.textContent = label;
+    btn.title = tooltip;
+    btn.setAttribute('aria-label', tooltip);
+    btn.dataset.value = value;
+    btn.onclick = (e) => {
+        e.stopPropagation();  // don't open the details modal
+        const previous = state.feedback[series.tmdb_id];
+        const next = previous === value ? 0 : value;  // clicking again clears it
+        if (next === 0) delete state.feedback[series.tmdb_id];
+        else state.feedback[series.tmdb_id] = next;
+
+        btn.parentElement.querySelectorAll('.rec-feedback-btn').forEach(b => {
+            b.classList.toggle('active', Number(b.dataset.value) === next);
+        });
+
+        track('recommendation_feedback', {
+            tmdb_id: series.tmdb_id,
+            title: series.title_en || null,
+            position: index + 1,
+            value: next,              // 1 like, -1 dislike, 0 cleared
+            previous: previous || 0
+        });
+    };
+    return btn;
 }
 
 /**
  * Open modal with series details
  */
 function openModal(series) {
+    track('recommendation_opened', {
+        tmdb_id: series.tmdb_id,
+        position: state.allRecommendations.indexOf(series) + 1
+    });
+
     const modal = document.getElementById('series-modal');
 
     // Populate modal

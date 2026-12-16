@@ -293,3 +293,33 @@
         width: 100%;
     }
 }
+/* Recommendation feedback */
+.rec-feedback {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 10px 12px;
+}
+
+.rec-feedback-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.rec-feedback-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.rec-feedback-btn:active {
+    transform: scale(0.94);
+}
+
+.rec-feedback-btn.active {
+    background: rgba(99, 102, 241, 0.35);
+    border-color: rgba(129, 140, 248, 0.9);
+}

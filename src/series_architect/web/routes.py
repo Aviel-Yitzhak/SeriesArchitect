@@ -8,6 +8,7 @@ from typing import Any
 from flask import Blueprint, jsonify, render_template, request, session
 
 from series_architect import db
+from series_architect.posthog_logs import get_export_logger
 from series_architect.recommender import filters as filter_engine
 from series_architect.recommender import service
 from series_architect.recommender.constants import GENRE_CATEGORIES, RATING_DISLIKE, RATING_LIKE
@@ -118,8 +119,15 @@ def get_recommendations():
         recommendations = service.get_recommendations(user_ratings=user_ratings, top_n=RECOMMENDATIONS_COUNT)
     except Exception:
         logger.exception("Failed to compute recommendations")
+        get_export_logger().error(
+            "recommendation computation failed", extra={"rating_count": len(user_ratings)}
+        )
         return jsonify({"recommendations": [], "error": "Could not compute recommendations"}), 500
 
+    get_export_logger().info(
+        "recommendations generated",
+        extra={"rating_count": len(user_ratings), "recommendation_count": len(recommendations)},
+    )
     return jsonify({"recommendations": recommendations})
 
 
