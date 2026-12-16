@@ -1,0 +1,30 @@
+name: Keep-alive & health check
+
+# Pings /health every 10 minutes. This keeps the Render web service awake,
+# keeps the free Supabase project from pausing (the endpoint queries the DB),
+# and fails the run when the site or the catalog is broken. A failed scheduled
+# run makes GitHub email the repository owner.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEALTH_URL: ${{ vars.HEALTH_URL || 'https://series-recommender.onrender.com/health' }}
+    steps:
+      - name: Check /health (retries cover Render cold starts)
+        run: |
+          for attempt in 1 2 3 4; do
+            code=$(curl -s -o body.json -w "%{http_code}" --max-time 90 "$HEALTH_URL" || echo 000)
+            echo "Attempt $attempt: HTTP $code"
+            cat body.json 2>/dev/null; echo
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::Health check failed: $HEALTH_URL returned HTTP $code"
+          exit 1
