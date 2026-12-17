@@ -4,9 +4,9 @@
     {% include "_head.html" %}
     <title>Your picks – Series Architect</title>
 </head>
-<body>
+<body class="screen recs-page">
     <header class="site-header">
-        <div class="wrap">
+        <div class="wrap wrap--wide">
             {% include "_brand.html" %}
             <a href="{{ url_for('main.index') }}" class="btn btn-ghost">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -15,20 +15,27 @@
         </div>
     </header>
 
-    <main class="wrap" style="padding-top: 36px; padding-bottom: 72px">
-        <p class="eyebrow">Step 2 of 2</p>
-        <h1 class="page-title">Your 14 picks</h1>
-        <p class="page-lead" id="based-on">Ranked against every series we compared with your taste.</p>
+    <main class="wrap wrap--wide recs-main">
+        <div class="recs-head">
+            <div>
+                <p class="eyebrow">Step 2 of 2</p>
+                <h1 class="page-title">Your 15 picks</h1>
+            </div>
+            <p class="page-lead" id="based-on">Ranked against every series we compared with your taste.</p>
+        </div>
 
         <div id="status" class="status-msg" role="status">
             <div class="spinner" aria-hidden="true"></div>
             <p style="margin: 0">Finding your best matches…</p>
         </div>
 
-        <section id="top-pick" class="top-pick" aria-label="Top pick" hidden></section>
-
-        <h2 class="section-sub" id="more-title" hidden>More picks</h2>
-        <div id="recommendations-grid" class="poster-grid"></div>
+        <div class="recs-layout" id="recs-layout" hidden>
+            <section id="top-pick" class="top-pick" aria-label="Top pick"></section>
+            <div>
+                <h2 class="sr-only" id="more-title">More picks</h2>
+                <div id="recommendations-grid" class="poster-grid"></div>
+            </div>
+        </div>
     </main>
 
     <div id="series-modal" class="modal" aria-hidden="true">

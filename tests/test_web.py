@@ -137,3 +137,9 @@ def test_how_it_works_links_back_to_landing(client):
     html = client.get("/how-it-works").data
     assert b"How it works" in html
     assert b'href="/"' in html
+
+
+def test_old_picks_url_redirects(client):
+    response = client.get("/screen-3")
+    assert response.status_code == 301
+    assert response.headers["Location"].endswith("/picks")
