@@ -154,6 +154,7 @@ function renderTopPick(series) {
 
     const overview = document.createElement('p');
     overview.className = 'top-pick-overview';
+    overview.dir = 'auto';  // summaries can be Hebrew
     overview.textContent = series.overview || '';
 
     const note = document.createElement('p');
