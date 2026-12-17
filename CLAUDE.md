@@ -48,7 +48,7 @@ src/series_architect/
 │   ├── similarity.py    # weighted similarity, user profile, scoring, match_percentile
 │   ├── filters.py       # SQL filters for candidates
 │   └── service.py       # public API: get_recommendations(), enrich_recommendations()
-├── evaluation/benchmark.py  # compares our picks with TMDB "similar"
+├── evaluation/          # harness.py + profiles.json: series-eval offline evaluation; benchmark.py: TMDB "similar"
 └── web/                 # Flask: routes.py, templates/, static/css/app.css, static/js/
 ```
 
@@ -67,6 +67,7 @@ series-catalog expand en --pages 5
 series-catalog repair
 python -m series_architect.etl.embeddings
 python -m series_architect.evaluation.benchmark
+series-eval run --label X        # offline evaluation (docs/evaluation.md)
 ```
 
 ## Infrastructure
@@ -95,7 +96,7 @@ If you rename an event, update the dashboard too.
 3. **Some series have no `vote_average`.** They were loaded before that field existed. `series-catalog repair` fixes it (needs DB access).
 4. **The like threshold differs between layers.** The UI needs 10 likes; the engine needs 5 likes and 10 ratings in total.
 5. **Catalog balance:** check how many series each language has and how many lack embeddings, keywords or posters.
-6. **No offline quality measurement beyond the TMDB benchmark.** A repeatable evaluation (fixed test profiles, before/after metrics) should exist before changing the algorithm, so every change can be shown with numbers.
+6. ~~**No offline quality measurement beyond the TMDB benchmark.**~~ Done: `series-eval` (12 fixed profiles, before/after metrics). Baseline and findings in `docs/evaluation.md`. Run it before and after every algorithm change and put the `compare` output in the PR. Key findings: embeddings contribute 0 (`preload_series_data` never loads them), keywords ~0, and the 0.7 dislike threshold never fires.
 
 ## How to work here
 

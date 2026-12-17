@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "notes": [
+    "Fixed evaluation profiles. Do NOT edit an existing profile to make a result look better:",
+    "add a new profile (or bump 'version') instead, otherwise runs stop being comparable.",
+    "likes/dislikes = what the user rated. relevant = held-out series a person with this taste",
+    "should be shown. avoid = series that must not be shown to this person.",
+    "relevant/avoid were chosen by hand from genre/audience knowledge BEFORE looking at engine output.",
+    "Each profile has >= MIN_LIKES+1 likes and >= MIN_TOTAL_RATINGS+1 ratings so leave-one-out stays valid."
+  ],
+  "profiles": [
+    {
+      "id": "prestige_crime",
+      "description": "Prestige crime drama (Breaking Bad, The Sopranos, The Wire)",
+      "likes": [1396, 1398, 1438, 69740, 63351, 60622, 60574],
+      "dislikes": [1668, 1418, 57532, 1416],
+      "relevant": [60059, 1409, 46648, 71694, 247718, 66025, 97951],
+      "avoid": [12225, 82728, 502, 82873, 1508, 1417]
+    },
+    {
+      "id": "epic_fantasy",
+      "description": "Epic / historical fantasy (Game of Thrones, The Witcher, Vikings)",
+      "likes": [1399, 94997, 71912, 84773, 44217, 63333, 56570],
+      "dislikes": [2734, 2691, 2316, 14658],
+      "relevant": [224372, 71914, 46296, 240459, 235685, 4616, 90802],
+      "avoid": [1489, 2221, 11366, 1421, 57532]
+    },
+    {
+      "id": "space_scifi",
+      "description": "Space sci-fi (Star Trek TNG, The Expanse, Andor)",
+      "likes": [655, 63639, 4629, 580, 83867, 82856, 93740],
+      "dislikes": [91239, 1395, 44006, 1508],
+      "relevant": [1855, 314, 2290, 67198, 85949, 71738, 125988, 52814],
+      "avoid": [12225, 82873, 2221, 693]
+    },
+    {
+      "id": "sitcom",
+      "description": "Classic network sitcoms (Friends, Seinfeld, The Office)",
+      "likes": [1668, 1400, 2316, 1100, 8592, 48891, 4556],
+      "dislikes": [1402, 4057, 1399, 1405],
+      "relevant": [1418, 1420, 18347, 4608, 1421, 141, 62649, 3452, 4589],
+      "avoid": [40008, 113988, 62286, 1413, 78191]
+    },
+    {
+      "id": "procedural",
+      "description": "Network crime procedurals (NCIS, CSI, Criminal Minds)",
+      "likes": [4614, 1431, 4057, 1911, 5920, 1419, 2734],
+      "dislikes": [60625, 2190, 76479, 85552],
+      "relevant": [17610, 1620, 2458, 32692, 32895, 2171, 1415, 80748, 549, 2593, 578],
+      "avoid": [15260, 82728, 1434, 8514]
+    },
+    {
+      "id": "adult_animation",
+      "description": "Adult animation (Rick and Morty, South Park, BoJack) - must not drift into kids shows",
+      "likes": [60625, 1434, 2190, 61222, 615, 1433, 10283],
+      "dislikes": [1416, 33907, 67136, 91239],
+      "relevant": [456, 32726, 2122, 709, 94954, 95557],
+      "avoid": [57532, 12225, 82728, 3934, 502]
+    },
+    {
+      "id": "kids",
+      "description": "Young kids / family animation (Bluey, PAW Patrol) - must not drift into adult animation",
+      "likes": [82728, 57532, 12225, 3934, 502, 1877, 7869],
+      "dislikes": [1396, 1405, 85552, 76479],
+      "relevant": [63401, 3022, 65733, 2345, 4630, 40075, 4274, 45140],
+      "avoid": [1434, 2190, 60625, 61222, 94954, 1433]
+    },
+    {
+      "id": "anime",
+      "description": "Action / fantasy anime (Jujutsu Kaisen, Bleach, Hunter x Hunter)",
+      "likes": [95479, 30984, 46298, 12971, 127532, 117465, 209867],
+      "dislikes": [153485, 57775, 12225, 1416],
+      "relevant": [120089, 220542, 94605, 33880, 95557, 60572],
+      "avoid": [2221, 1508, 82873, 291]
+    },
+    {
+      "id": "israeli_drama",
+      "description": "Israeli security / serious drama (Fauda, Tehran, Shtisel) - Hebrew catalog has few keywords",
+      "likes": [69557, 103913, 65312, 51157, 79720, 56017, 111150],
+      "dislikes": [86255, 9179, 50987, 32958],
+      "relevant": [51803, 64708, 67694, 107013, 272712, 68371, 107387, 32210],
+      "avoid": [40308, 113955, 67712, 72956]
+    },
+    {
+      "id": "israeli_comedy",
+      "description": "Israeli comedy (Eretz Nehederet, Ramzor, Zehu Ze)",
+      "likes": [9179, 31243, 1089, 15969, 54844, 32357, 39723],
+      "dislikes": [69557, 103913, 86255, 111150],
+      "relevant": [75576, 2987, 63395, 50968, 52059, 87670, 75690, 51096, 50956],
+      "avoid": [51157, 211159, 51803]
+    },
+    {
+      "id": "spanish_narco",
+      "description": "Spanish-language narco / crime telenovelas - Spanish catalog has no keywords or season counts",
+      "likes": [44953, 31586, 43348, 71411, 63764, 31268, 74428],
+      "dislikes": [95676, 84443, 6809, 18011],
+      "relevant": [71446, 67335, 312182, 302463, 62455, 258462, 80240],
+      "avoid": [2282, 35338, 12513, 1446]
+    },
+    {
+      "id": "eclectic_prestige",
+      "description": "Broad taste across genres (Breaking Bad, Friends, GoT, Black Mirror, The Crown)",
+      "likes": [1396, 1668, 1399, 66732, 42009, 19885, 65494],
+      "dislikes": [11366, 57532, 2221, 1489],
+      "relevant": [95396, 76331, 100088, 87108, 46648, 60059, 63247],
+      "avoid": [502, 12225, 1508, 14658]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ embeddings = ["sentence-transformers>=3.0"]
 
 [project.scripts]
 series-catalog = "series_architect.etl.catalog:main"
+series-eval = "series_architect.evaluation.__main__:main"
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
@@ -26,7 +27,7 @@ dependencies = { file = ["requirements.txt"] }
 where = ["src"]
 
 [tool.setuptools.package-data]
-series_architect = ["web/templates/*", "web/static/**/*"]
+series_architect = ["web/templates/*", "web/static/**/*", "evaluation/profiles.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
