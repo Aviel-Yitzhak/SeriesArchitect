@@ -2,7 +2,7 @@
 
 
 def test_analytics_disabled_without_key(client):
-    html = client.get("/").data
+    html = client.get("/rate").data
     assert b"window.track" in html  # no-op helper always present
     assert b"posthog.init" not in html
 

@@ -3,10 +3,28 @@ import pytest
 from series_architect.web import routes
 
 
-def test_index_renders_genres(client):
-    response = client.get("/")
+def test_rate_page_renders_genres(client):
+    response = client.get("/rate")
     assert response.status_code == 200
     assert b"Sci-Fi &amp; Fantasy" in response.data
+
+
+def test_landing_shows_catalog_size(client, monkeypatch):
+    monkeypatch.setattr(routes.db, "fetch_all", lambda q: [(1234,)])
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"1,234 series" in response.data
+    assert b'href="/rate"' in response.data
+
+
+def test_landing_survives_database_errors(client, monkeypatch):
+    def boom(q):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(routes.db, "fetch_all", boom)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"Hundreds of series" in response.data
 
 
 def test_parse_filters_expands_genre_categories():

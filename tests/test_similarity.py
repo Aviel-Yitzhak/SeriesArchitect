@@ -60,3 +60,16 @@ def test_recommendations_exclude_rated_and_similar_to_dislikes(fake_similarity):
 
 def test_insufficient_ratings_returns_empty(fake_similarity):
     assert similarity.get_recommendations(ratings([2]), [4, 6]) == []
+
+
+def test_match_percentile_ranks_against_all_compared():
+    scores = [(1, 0.37), (2, 0.30), (3, 0.30), (4, 0.20)]
+    assert similarity.match_percentile(scores, 0.37) == 75
+    assert similarity.match_percentile(scores, 0.30) == 25
+    assert similarity.match_percentile(scores, 0.20) == 0
+    assert similarity.match_percentile([], 0.5) == 0
+
+
+def test_match_percentile_caps_at_99():
+    scores = [(i, i / 1000) for i in range(1000)]
+    assert similarity.match_percentile(scores, 0.999) == 99

@@ -52,6 +52,18 @@ def health():
 
 
 @bp.route("/")
+def landing():
+    """Landing page that explains the product before asking for ratings."""
+    try:
+        catalog_size = int(db.fetch_all("SELECT COUNT(*) FROM series")[0][0])
+    except Exception:
+        logger.exception("Landing: could not count the catalog")
+        catalog_size = None
+    label = f"{catalog_size:,}" if catalog_size else "Hundreds of"
+    return render_template("landing.html", catalog_size=label)
+
+
+@bp.route("/rate")
 def index():
     return render_template("index.html", genres=list(GENRE_CATEGORIES.keys()))
 
