@@ -8,18 +8,13 @@
     <header class="site-header">
         <div class="wrap wrap--wide">
             {% include "_brand.html" %}
-            <div class="progress">
-                <span class="progress-label">Step 1 of 2</span>
-                <div class="progress-track" role="progressbar" aria-label="Likes so far" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" id="progress">
-                    <div class="progress-fill" id="progress-fill"></div>
-                </div>
-            </div>
         </div>
     </header>
 
     <main class="page-pad-bottom">
         <div class="wrap wrap--wide" style="padding-top: 36px">
-            <h1 class="page-title" style="margin-top: 0">Rate shows you've watched</h1>
+            <p class="eyebrow">Step 1 of 2</p>
+            <h1 class="page-title">Rate shows you've watched</h1>
             <p class="page-lead">Like 10 to unlock your picks. Skip anything you haven't seen.</p>
         </div>
 
@@ -99,7 +94,12 @@
 
     <div class="bottom-bar">
         <div class="wrap wrap--wide">
-            <p class="likes-summary"><strong id="likes-count">0</strong> <span>of 10 likes · <span id="likes-left">10 to go</span></span></p>
+            <div class="likes-progress">
+                <p class="likes-summary"><strong id="likes-count">0</strong> <span>of 10 likes · <span id="likes-left">10 to go</span></span></p>
+                <div class="progress-track" role="progressbar" aria-label="Likes so far" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" id="progress">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+            </div>
             <div id="liked-thumbnails" class="thumbs" aria-label="Shows you liked"></div>
             <button type="button" id="continue-btn" class="btn btn-primary btn-lg" disabled>See recommendations</button>
         </div>

@@ -15,7 +15,7 @@ def test_analytics_enabled_with_key(monkeypatch):
     config.get_settings.cache_clear()
     try:
         app = create_app({"TESTING": True})
-        html = app.test_client().get("/screen-3").data
+        html = app.test_client().get("/picks").data
         assert b"posthog.init" in html
         assert b"phc_test123" in html
         assert b"disable_session_recording: true" in html

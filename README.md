@@ -21,7 +21,7 @@ People in Israel who watch series on more than one service, know what they like,
 
 1. **Narrow it down (optional).** Filter chips for language (English, Hebrew, Spanish, Japanese), decade and genre stay pinned while you scroll.
 2. **Rate what you know.** Thumbs up (green) or down (red) on series you've watched. A progress bar tracks your likes.
-3. **Get 14 picks.** The top pick gets a card of its own. Every pick shows how it ranks, opens details, and can be rated as a good or bad recommendation.
+3. **Get 15 picks.** The top pick gets a card of its own. Every pick shows how it ranks, opens details, and can be rated as a good or bad recommendation.
 
 ![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
 

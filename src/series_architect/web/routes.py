@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 
 from series_architect import db
 from series_architect.posthog_logs import get_export_logger
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 bp = Blueprint("main", __name__)
 
-RECOMMENDATIONS_COUNT = 14
+RECOMMENDATIONS_COUNT = 15
 POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 
 # Below this many series the product is effectively broken (empty rating screen).
@@ -74,6 +74,12 @@ def index():
 
 
 @bp.route("/screen-3")
+def old_recommendations_url():
+    """Old address of the picks page; kept so shared links keep working."""
+    return redirect(url_for("main.recommendations_page"), code=301)
+
+
+@bp.route("/picks")
 def recommendations_page():
     return render_template("recommendations.html")
 

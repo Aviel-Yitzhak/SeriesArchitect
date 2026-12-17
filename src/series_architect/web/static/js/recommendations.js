@@ -121,12 +121,11 @@ function render() {
 
     const grid = document.getElementById('recommendations-grid');
     grid.replaceChildren(...rest.map((series, i) => createCard(series, i + 1)));
-    document.getElementById('more-title').hidden = rest.length === 0;
 }
 
 function renderTopPick(series) {
     const section = document.getElementById('top-pick');
-    section.hidden = false;
+    document.getElementById('recs-layout').hidden = false;
     section.replaceChildren();
 
     const posterBtn = document.createElement('button');
@@ -199,6 +198,7 @@ function createCard(series, index) {
     const meta = document.createElement('p');
     meta.className = 'card-meta';
     meta.textContent = metaLine(series);
+    meta.title = metaLine(series);
 
     const row = document.createElement('div');
     row.className = 'vote-row';

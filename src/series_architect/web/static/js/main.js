@@ -416,7 +416,7 @@ function goToRecommendations() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ratings: state.ratings })
     })
-        .then(() => { window.location.href = '/screen-3'; })
+        .then(() => { window.location.href = '/picks'; })
         .catch(error => {
             console.error('Error saving ratings:', error);
             btn.disabled = false;
