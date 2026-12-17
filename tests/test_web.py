@@ -131,3 +131,9 @@ def test_series_details_returns_display_fields(client, monkeypatch):
 def test_series_details_not_found(client, monkeypatch):
     monkeypatch.setattr(routes.service, "enrich_recommendations", lambda rows: [])
     assert client.get("/api/series/999").status_code == 404
+
+
+def test_how_it_works_links_back_to_landing(client):
+    html = client.get("/how-it-works").data
+    assert b"How it works" in html
+    assert b'href="/"' in html
