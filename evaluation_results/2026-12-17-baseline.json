@@ -1,0 +1,2749 @@
+{
+  "schema_version": 1,
+  "label": "baseline",
+  "created_at": "2026-12-17T15:20:23+00:00",
+  "duration_s": 46.4,
+  "git": {
+    "commit": "7d14b76",
+    "branch": "offline-evaluation",
+    "dirty": false
+  },
+  "profiles_version": 1,
+  "config": {
+    "k": 15,
+    "deep_k": 50,
+    "feature_weights": {
+      "genres": 0.2,
+      "keywords": 0.2,
+      "embedding": 0.3,
+      "year_proximity": 0.1,
+      "origin_country": 0.08,
+      "popularity": 0.06,
+      "content_rating": 0.03,
+      "number_of_seasons": 0.03
+    },
+    "dislike_exclusion_threshold": 0.7,
+    "top_keywords_count": 10,
+    "decade_diff_max": 10,
+    "seasons_diff_max": 5,
+    "min_likes": 5,
+    "min_total_ratings": 10,
+    "anchors_used": false,
+    "filters_used": false
+  },
+  "catalog": {
+    "series": 775,
+    "ids_sha256": "a3c6c3ec30c0",
+    "languages": {
+      "en": 404,
+      "he": 291,
+      "es": 60,
+      "ja": 20
+    },
+    "coverage": {
+      "embedding": 0.0,
+      "keywords": 0.711,
+      "genres": 0.943,
+      "overview": 0.948,
+      "number_of_seasons": 0.923
+    },
+    "keyword_coverage_by_language": {
+      "en": 0.985,
+      "es": 0.0,
+      "ja": 1.0,
+      "he": 0.457
+    }
+  },
+  "aggregate": {
+    "mean": {
+      "avoid@k": 0.0,
+      "diversity@k": 0.1811498488284203,
+      "excluded_by_dislikes": 0.0,
+      "genre_match@k": 1.0,
+      "hit@k": 1.0,
+      "language_match@k": 0.8722222222222222,
+      "latency_ms": 494.0548083395697,
+      "loo_hit@50": 0.8095238095238094,
+      "loo_hit@k": 0.5595238095238095,
+      "loo_mrr": 0.24659655008868486,
+      "mrr": 0.573015873015873,
+      "ndcg@k": 0.4288585514008636,
+      "popularity_pct@k": 0.6218992248062015,
+      "recall@50": 0.7740049302549304,
+      "recall@k": 0.4786556036556037
+    },
+    "catalog_coverage@k": 0.18580645161290324,
+    "distinct_items_shown": 144,
+    "mean_feature_contribution": {
+      "genres": 0.14610833333333334,
+      "keywords": 0.005600000000000001,
+      "embedding": 0.0,
+      "year_proximity": 0.04801666666666667,
+      "origin_country": 0.06310833333333334,
+      "popularity": 0.047025000000000004,
+      "content_rating": 0.024791666666666667,
+      "number_of_seasons": 0.012749999999999997
+    }
+  },
+  "profiles": [
+    {
+      "id": "prestige_crime",
+      "description": "Prestige crime drama (Breaking Bad, The Sopranos, The Wire)",
+      "metrics": {
+        "recall@k": 0.7142857142857143,
+        "recall@50": 0.7142857142857143,
+        "ndcg@k": 0.6633607789744127,
+        "mrr": 1.0,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.0,
+        "popularity_pct@k": 0.7518518518518517,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 459.5870000193827,
+        "loo_hit@k": 0.5714285714285714,
+        "loo_hit@50": 1.0,
+        "loo_mrr": 0.12828798185941043
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        18,
+        80
+      ],
+      "scores": {
+        "top1": 0.437,
+        "at_k": 0.392,
+        "spread_top_k": 0.044999999999999984,
+        "stdev_top50": 0.03377037755193151
+      },
+      "relevant_ranks": {
+        "60059": 1,
+        "1409": 9,
+        "46648": 84,
+        "71694": 7,
+        "247718": 81,
+        "66025": 3,
+        "97951": 11
+      },
+      "avoid_ranks": {
+        "12225": 608,
+        "82728": 551,
+        "502": 566,
+        "82873": 382,
+        "1508": 430,
+        "1417": 125
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 60059,
+          "title": "Better Call Saul",
+          "language": "en",
+          "score": 0.437,
+          "label": "relevant"
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 41727,
+          "title": "Banshee",
+          "language": "en",
+          "score": 0.431,
+          "label": ""
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 66025,
+          "title": "Animal Kingdom",
+          "language": "en",
+          "score": 0.427,
+          "label": "relevant"
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 54650,
+          "title": "Power",
+          "language": "en",
+          "score": 0.426,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 67384,
+          "title": "Goliath",
+          "language": "en",
+          "score": 0.425,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 40008,
+          "title": "Hannibal",
+          "language": "en",
+          "score": 0.421,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 71694,
+          "title": "Snowfall",
+          "language": "en",
+          "score": 0.419,
+          "label": "relevant"
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 45094,
+          "title": "The Following",
+          "language": "en",
+          "score": 0.419,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 1409,
+          "title": "Sons of Anarchy",
+          "language": "en",
+          "score": 0.405,
+          "label": "relevant"
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 58841,
+          "title": "Chicago P.D.",
+          "language": "en",
+          "score": 0.404,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 97951,
+          "title": "Mayor of Kingstown",
+          "language": "en",
+          "score": 0.4,
+          "label": "relevant"
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 1419,
+          "title": "Castle",
+          "language": "en",
+          "score": 0.4,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 512,
+          "title": "Third Watch",
+          "language": "en",
+          "score": 0.395,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 116799,
+          "title": "The Lincoln Lawyer",
+          "language": "en",
+          "score": 0.392,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 32692,
+          "title": "Blue Bloods",
+          "language": "en",
+          "score": 0.392,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 1.0,
+          "contribution": 0.2
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0157,
+          "contribution": 0.0031
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.4419,
+          "contribution": 0.0442
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.8571,
+          "contribution": 0.0686
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8584,
+          "contribution": 0.0515
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.9067,
+          "contribution": 0.0272
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.6095,
+          "contribution": 0.0183
+        }
+      },
+      "loo_ranks": {
+        "1396": 9,
+        "1398": 16,
+        "1438": 16,
+        "69740": 10,
+        "63351": 5,
+        "60622": 3,
+        "60574": 35
+      }
+    },
+    {
+      "id": "epic_fantasy",
+      "description": "Epic / historical fantasy (Game of Thrones, The Witcher, Vikings)",
+      "metrics": {
+        "recall@k": 0.14285714285714285,
+        "recall@50": 0.7142857142857143,
+        "ndcg@k": 0.06871908322857272,
+        "mrr": 0.06666666666666667,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.17000000000000007,
+        "popularity_pct@k": 0.6363479758828596,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 455.5252999998629,
+        "loo_hit@k": 0.5714285714285714,
+        "loo_hit@50": 0.7142857142857143,
+        "loo_mrr": 0.09759450627375854
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        18,
+        10759,
+        10765
+      ],
+      "scores": {
+        "top1": 0.38,
+        "at_k": 0.336,
+        "spread_top_k": 0.043999999999999984,
+        "stdev_top50": 0.023746064937163802
+      },
+      "relevant_ranks": {
+        "224372": 18,
+        "71914": 20,
+        "46296": 96,
+        "240459": 40,
+        "235685": 65,
+        "4616": 48,
+        "90802": 15
+      },
+      "avoid_ranks": {
+        "1489": 514,
+        "2221": 527,
+        "11366": 692,
+        "1421": 398,
+        "57532": 365
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 69478,
+          "title": "The Handmaid's Tale",
+          "language": "en",
+          "score": 0.38,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 62688,
+          "title": "Supergirl",
+          "language": "en",
+          "score": 0.372,
+          "label": ""
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 67198,
+          "title": "Star Trek: Discovery",
+          "language": "en",
+          "score": 0.37,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 62643,
+          "title": "DC's Legends of Tomorrow",
+          "language": "en",
+          "score": 0.37,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 75450,
+          "title": "Titans",
+          "language": "en",
+          "score": 0.366,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 1403,
+          "title": "Marvel's Agents of S.H.I.E.L.D.",
+          "language": "en",
+          "score": 0.362,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 80752,
+          "title": "See",
+          "language": "en",
+          "score": 0.352,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 66786,
+          "title": "Timeless",
+          "language": "en",
+          "score": 0.351,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 73375,
+          "title": "Tom Clancy's Jack Ryan",
+          "language": "en",
+          "score": 0.351,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 85949,
+          "title": "Star Trek: Picard",
+          "language": "en",
+          "score": 0.349,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 62286,
+          "title": "Fear the Walking Dead",
+          "language": "en",
+          "score": 0.347,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 83867,
+          "title": "Andor",
+          "language": "en",
+          "score": 0.342,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 48866,
+          "title": "The 100",
+          "language": "en",
+          "score": 0.34,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 71789,
+          "title": "SEAL Team",
+          "language": "en",
+          "score": 0.339,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 90802,
+          "title": "The Sandman",
+          "language": "en",
+          "score": 0.336,
+          "label": "relevant"
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.7283,
+          "contribution": 0.1457
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0094,
+          "contribution": 0.0019
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.5914,
+          "contribution": 0.0591
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.7143,
+          "contribution": 0.0571
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8534,
+          "contribution": 0.0512
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.8,
+          "contribution": 0.024
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.539,
+          "contribution": 0.0162
+        }
+      },
+      "loo_ranks": {
+        "1399": 7,
+        "94997": 4,
+        "71912": 8,
+        "84773": 9,
+        "44217": 118,
+        "63333": 89,
+        "56570": 29
+      }
+    },
+    {
+      "id": "space_scifi",
+      "description": "Space sci-fi (Star Trek TNG, The Expanse, Andor)",
+      "metrics": {
+        "recall@k": 0.5,
+        "recall@50": 0.875,
+        "ndcg@k": 0.5768186578006902,
+        "mrr": 1.0,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.0,
+        "popularity_pct@k": 0.6353143841515935,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 488.8512000325136,
+        "loo_hit@k": 0.14285714285714285,
+        "loo_hit@50": 0.8571428571428571,
+        "loo_mrr": 0.034950678951659694
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        18,
+        10759,
+        10765
+      ],
+      "scores": {
+        "top1": 0.371,
+        "at_k": 0.347,
+        "spread_top_k": 0.02400000000000002,
+        "stdev_top50": 0.02226121290496095
+      },
+      "relevant_ranks": {
+        "1855": 5,
+        "314": 13,
+        "2290": 67,
+        "67198": 1,
+        "85949": 2,
+        "71738": 50,
+        "125988": 26,
+        "52814": 18
+      },
+      "avoid_ranks": {
+        "12225": 684,
+        "82873": 262,
+        "2221": 336,
+        "693": 233
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 67198,
+          "title": "Star Trek: Discovery",
+          "language": "en",
+          "score": 0.371,
+          "label": "relevant"
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 85949,
+          "title": "Star Trek: Picard",
+          "language": "en",
+          "score": 0.369,
+          "label": "relevant"
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 80752,
+          "title": "See",
+          "language": "en",
+          "score": 0.36,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 84773,
+          "title": "The Lord of the Rings: The Rings of Power",
+          "language": "en",
+          "score": 0.359,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 1855,
+          "title": "Star Trek: Voyager",
+          "language": "en",
+          "score": 0.355,
+          "label": "relevant"
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 90802,
+          "title": "The Sandman",
+          "language": "en",
+          "score": 0.355,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 110492,
+          "title": "Peacemaker",
+          "language": "en",
+          "score": 0.353,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 94997,
+          "title": "House of the Dragon",
+          "language": "en",
+          "score": 0.351,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 62643,
+          "title": "DC's Legends of Tomorrow",
+          "language": "en",
+          "score": 0.351,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 69478,
+          "title": "The Handmaid's Tale",
+          "language": "en",
+          "score": 0.351,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 75450,
+          "title": "Titans",
+          "language": "en",
+          "score": 0.35,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 202411,
+          "title": "Monarch: Legacy of Monsters",
+          "language": "en",
+          "score": 0.35,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 314,
+          "title": "Star Trek: Enterprise",
+          "language": "en",
+          "score": 0.35,
+          "label": "relevant"
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 62688,
+          "title": "Supergirl",
+          "language": "en",
+          "score": 0.349,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 66786,
+          "title": "Timeless",
+          "language": "en",
+          "score": 0.347,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.75,
+          "contribution": 0.15
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.023,
+          "contribution": 0.0046
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.3667,
+          "contribution": 0.0367
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.8571,
+          "contribution": 0.0686
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.9046,
+          "contribution": 0.0543
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.8629,
+          "contribution": 0.0259
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.4876,
+          "contribution": 0.0146
+        }
+      },
+      "loo_ranks": {
+        "655": 49,
+        "63639": 43,
+        "4629": 241,
+        "580": 20,
+        "83867": 12,
+        "82856": 31,
+        "93740": 32
+      }
+    },
+    {
+      "id": "sitcom",
+      "description": "Classic network sitcoms (Friends, Seinfeld, The Office)",
+      "metrics": {
+        "recall@k": 0.7777777777777778,
+        "recall@50": 1.0,
+        "ndcg@k": 0.7602756411943385,
+        "mrr": 1.0,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.0,
+        "popularity_pct@k": 0.6425495262704565,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 437.1556999976747,
+        "loo_hit@k": 0.8571428571428571,
+        "loo_hit@50": 1.0,
+        "loo_mrr": 0.27074829931972794
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        35
+      ],
+      "scores": {
+        "top1": 0.435,
+        "at_k": 0.395,
+        "spread_top_k": 0.03999999999999998,
+        "stdev_top50": 0.048818176942610224
+      },
+      "relevant_ranks": {
+        "1418": 7,
+        "1420": 2,
+        "18347": 5,
+        "4608": 1,
+        "1421": 8,
+        "141": 18,
+        "62649": 10,
+        "3452": 40,
+        "4589": 11
+      },
+      "avoid_ranks": {
+        "40008": 275,
+        "113988": 334,
+        "62286": 263,
+        "1413": 214,
+        "78191": 302
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 4608,
+          "title": "30 Rock",
+          "language": "en",
+          "score": 0.435,
+          "label": "relevant"
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 1420,
+          "title": "New Girl",
+          "language": "en",
+          "score": 0.428,
+          "label": "relevant"
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 1422,
+          "title": "The Middle",
+          "language": "en",
+          "score": 0.426,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 39340,
+          "title": "2 Broke Girls",
+          "language": "en",
+          "score": 0.42,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 18347,
+          "title": "Community",
+          "language": "en",
+          "score": 0.42,
+          "label": "relevant"
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 4238,
+          "title": "The King of Queens",
+          "language": "en",
+          "score": 0.42,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 1418,
+          "title": "The Big Bang Theory",
+          "language": "en",
+          "score": 0.42,
+          "label": "relevant"
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 1421,
+          "title": "Modern Family",
+          "language": "en",
+          "score": 0.419,
+          "label": "relevant"
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 2004,
+          "title": "Malcolm in the Middle",
+          "language": "en",
+          "score": 0.41,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 62649,
+          "title": "Superstore",
+          "language": "en",
+          "score": 0.404,
+          "label": "relevant"
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 4589,
+          "title": "Arrested Development",
+          "language": "en",
+          "score": 0.403,
+          "label": "relevant"
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 2691,
+          "title": "Two and a Half Men",
+          "language": "en",
+          "score": 0.402,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 2187,
+          "title": "Reno 911!",
+          "language": "en",
+          "score": 0.4,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 2710,
+          "title": "It's Always Sunny in Philadelphia",
+          "language": "en",
+          "score": 0.399,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 162,
+          "title": "Night Court",
+          "language": "en",
+          "score": 0.395,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.9286,
+          "contribution": 0.1857
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.089,
+          "contribution": 0.0178
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.3667,
+          "contribution": 0.0367
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 1.0,
+          "contribution": 0.08
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8473,
+          "contribution": 0.0508
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.8876,
+          "contribution": 0.0266
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.5295,
+          "contribution": 0.0159
+        }
+      },
+      "loo_ranks": {
+        "1668": 15,
+        "1400": 15,
+        "2316": 3,
+        "1100": 1,
+        "8592": 4,
+        "48891": 28,
+        "4556": 7
+      }
+    },
+    {
+      "id": "procedural",
+      "description": "Network crime procedurals (NCIS, CSI, Criminal Minds)",
+      "metrics": {
+        "recall@k": 0.5454545454545454,
+        "recall@50": 0.9090909090909091,
+        "ndcg@k": 0.5201351765802179,
+        "mrr": 0.5,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.199047619047619,
+        "popularity_pct@k": 0.7746770025839793,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 606.7526999977417,
+        "loo_hit@k": 0.7142857142857143,
+        "loo_hit@50": 1.0,
+        "loo_mrr": 0.1346423417851989
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        18,
+        80,
+        9648
+      ],
+      "scores": {
+        "top1": 0.426,
+        "at_k": 0.371,
+        "spread_top_k": 0.05499999999999999,
+        "stdev_top50": 0.029985089628013446
+      },
+      "relevant_ranks": {
+        "17610": 20,
+        "1620": 5,
+        "2458": 2,
+        "32692": 9,
+        "32895": 26,
+        "2171": 3,
+        "1415": 16,
+        "80748": 63,
+        "549": 30,
+        "2593": 7,
+        "578": 6
+      },
+      "avoid_ranks": {
+        "15260": 273,
+        "82728": 660,
+        "1434": 233,
+        "8514": 286
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 1450,
+          "title": "The Closer",
+          "language": "en",
+          "score": 0.426,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 2458,
+          "title": "CSI: NY",
+          "language": "en",
+          "score": 0.426,
+          "label": "relevant"
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 2171,
+          "title": "Cold Case",
+          "language": "en",
+          "score": 0.414,
+          "label": "relevant"
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 1405,
+          "title": "Dexter",
+          "language": "en",
+          "score": 0.411,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 1620,
+          "title": "CSI: Miami",
+          "language": "en",
+          "score": 0.41,
+          "label": "relevant"
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 578,
+          "title": "Numb3rs",
+          "language": "en",
+          "score": 0.409,
+          "label": "relevant"
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 2593,
+          "title": "Without a Trace",
+          "language": "en",
+          "score": 0.389,
+          "label": "relevant"
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 39276,
+          "title": "Unforgettable",
+          "language": "en",
+          "score": 0.386,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 32692,
+          "title": "Blue Bloods",
+          "language": "en",
+          "score": 0.379,
+          "label": "relevant"
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 21510,
+          "title": "White Collar",
+          "language": "en",
+          "score": 0.378,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 1396,
+          "title": "Breaking Bad",
+          "language": "en",
+          "score": 0.378,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 1438,
+          "title": "The Wire",
+          "language": "en",
+          "score": 0.378,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 1409,
+          "title": "Sons of Anarchy",
+          "language": "en",
+          "score": 0.372,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 1695,
+          "title": "Monk",
+          "language": "en",
+          "score": 0.371,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 46952,
+          "title": "The Blacklist",
+          "language": "en",
+          "score": 0.371,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.7903,
+          "contribution": 0.1581
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.073,
+          "contribution": 0.0146
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.5829,
+          "contribution": 0.0583
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 1.0,
+          "contribution": 0.08
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8047,
+          "contribution": 0.0483
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.9124,
+          "contribution": 0.0274
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.219,
+          "contribution": 0.0066
+        }
+      },
+      "loo_ranks": {
+        "4614": 21,
+        "1431": 6,
+        "4057": 3,
+        "1911": 9,
+        "5920": 7,
+        "1419": 11,
+        "2734": 20
+      }
+    },
+    {
+      "id": "adult_animation",
+      "description": "Adult animation (Rick and Morty, South Park, BoJack) - must not drift into kids shows",
+      "metrics": {
+        "recall@k": 0.5,
+        "recall@50": 0.8333333333333334,
+        "ndcg@k": 0.561692774772731,
+        "mrr": 1.0,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.42666666666666664,
+        "popularity_pct@k": 0.6915590008613265,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 580.2048000041395,
+        "loo_hit@k": 1.0,
+        "loo_hit@50": 1.0,
+        "loo_mrr": 0.3112244897959183
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        16,
+        35
+      ],
+      "scores": {
+        "top1": 0.365,
+        "at_k": 0.292,
+        "spread_top_k": 0.07300000000000001,
+        "stdev_top50": 0.022117721401627242
+      },
+      "relevant_ranks": {
+        "456": 28,
+        "32726": 3,
+        "2122": 6,
+        "709": 1,
+        "94954": 36,
+        "95557": 89
+      },
+      "avoid_ranks": {
+        "57532": 97,
+        "12225": 374,
+        "82728": 218,
+        "3934": 41,
+        "502": 262
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 709,
+          "title": "Robot Chicken",
+          "language": "en",
+          "score": 0.365,
+          "label": "relevant"
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 31132,
+          "title": "Regular Show",
+          "language": "en",
+          "score": 0.362,
+          "label": ""
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 32726,
+          "title": "Bob's Burgers",
+          "language": "en",
+          "score": 0.36,
+          "label": "relevant"
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 15260,
+          "title": "Adventure Time",
+          "language": "en",
+          "score": 0.338,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 4229,
+          "title": "Dexter's Laboratory",
+          "language": "en",
+          "score": 0.317,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 2122,
+          "title": "King of the Hill",
+          "language": "en",
+          "score": 0.313,
+          "label": "relevant"
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 45140,
+          "title": "Teen Titans Go!",
+          "language": "en",
+          "score": 0.304,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 1100,
+          "title": "How I Met Your Mother",
+          "language": "en",
+          "score": 0.3,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 4556,
+          "title": "Scrubs",
+          "language": "en",
+          "score": 0.297,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 1877,
+          "title": "Phineas and Ferb",
+          "language": "en",
+          "score": 0.295,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 1418,
+          "title": "The Big Bang Theory",
+          "language": "en",
+          "score": 0.294,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 8592,
+          "title": "Parks and Recreation",
+          "language": "en",
+          "score": 0.294,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 2004,
+          "title": "Malcolm in the Middle",
+          "language": "en",
+          "score": 0.294,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 4608,
+          "title": "30 Rock",
+          "language": "en",
+          "score": 0.293,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 4238,
+          "title": "The King of Queens",
+          "language": "en",
+          "score": 0.292,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.5365,
+          "contribution": 0.1073
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0317,
+          "contribution": 0.0063
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.3981,
+          "contribution": 0.0398
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 1.0,
+          "contribution": 0.08
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8451,
+          "contribution": 0.0507
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.779,
+          "contribution": 0.0234
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.2362,
+          "contribution": 0.0071
+        }
+      },
+      "loo_ranks": {
+        "60625": 7,
+        "1434": 4,
+        "2190": 4,
+        "61222": 7,
+        "615": 4,
+        "1433": 1,
+        "10283": 7
+      }
+    },
+    {
+      "id": "kids",
+      "description": "Young kids / family animation (Bluey, PAW Patrol) - must not drift into adult animation",
+      "metrics": {
+        "recall@k": 0.75,
+        "recall@50": 1.0,
+        "ndcg@k": 0.7512957558146479,
+        "mrr": 1.0,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.46575963718820873,
+        "popularity_pct@k": 0.6210163652024117,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 494.01869997382164,
+        "loo_hit@k": 0.5714285714285714,
+        "loo_hit@50": 0.7142857142857143,
+        "loo_mrr": 0.25611584347827926
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        16,
+        35,
+        10762
+      ],
+      "scores": {
+        "top1": 0.307,
+        "at_k": 0.256,
+        "spread_top_k": 0.05099999999999999,
+        "stdev_top50": 0.023088144143694183
+      },
+      "relevant_ranks": {
+        "63401": 1,
+        "3022": 7,
+        "65733": 33,
+        "2345": 2,
+        "4630": 35,
+        "40075": 14,
+        "4274": 3,
+        "45140": 15
+      },
+      "avoid_ranks": {
+        "1434": 48,
+        "2190": 61,
+        "60625": 20,
+        "61222": 25,
+        "94954": 58,
+        "1433": 16
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 63401,
+          "title": "We Bare Bears",
+          "language": "en",
+          "score": 0.307,
+          "label": "relevant"
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 2345,
+          "title": "Kim Possible",
+          "language": "en",
+          "score": 0.298,
+          "label": "relevant"
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 4274,
+          "title": "Tom & Jerry Kids Show",
+          "language": "en",
+          "score": 0.286,
+          "label": "relevant"
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 5371,
+          "title": "iCarly",
+          "language": "en",
+          "score": 0.275,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 31132,
+          "title": "Regular Show",
+          "language": "en",
+          "score": 0.272,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 15260,
+          "title": "Adventure Time",
+          "language": "en",
+          "score": 0.269,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 3022,
+          "title": "Rugrats",
+          "language": "en",
+          "score": 0.269,
+          "label": "relevant"
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 607,
+          "title": "The Powerpuff Girls",
+          "language": "en",
+          "score": 0.267,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 61175,
+          "title": "Steven Universe",
+          "language": "en",
+          "score": 0.263,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 38693,
+          "title": "Ninjago: Masters of Spinjitzu",
+          "language": "en",
+          "score": 0.262,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 32726,
+          "title": "Bob's Burgers",
+          "language": "en",
+          "score": 0.26,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 33765,
+          "title": "My Little Pony: Friendship Is Magic",
+          "language": "en",
+          "score": 0.258,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 709,
+          "title": "Robot Chicken",
+          "language": "en",
+          "score": 0.258,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 40075,
+          "title": "Gravity Falls",
+          "language": "en",
+          "score": 0.258,
+          "label": "relevant"
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 45140,
+          "title": "Teen Titans Go!",
+          "language": "en",
+          "score": 0.256,
+          "label": "relevant"
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.4852,
+          "contribution": 0.097
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0083,
+          "contribution": 0.0017
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.3571,
+          "contribution": 0.0357
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.6667,
+          "contribution": 0.0533
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.9004,
+          "contribution": 0.054
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.659,
+          "contribution": 0.0198
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.2971,
+          "contribution": 0.0089
+        }
+      },
+      "loo_ranks": {
+        "82728": 55,
+        "57532": 9,
+        "12225": 58,
+        "3934": 2,
+        "502": 47,
+        "1877": 8,
+        "7869": 1
+      }
+    },
+    {
+      "id": "anime",
+      "description": "Action / fantasy anime (Jujutsu Kaisen, Bleach, Hunter x Hunter)",
+      "metrics": {
+        "recall@k": 0.8333333333333334,
+        "recall@50": 1.0,
+        "ndcg@k": 0.6008048234939203,
+        "mrr": 0.5,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 0.4,
+        "diversity@k": 0.4447052154195012,
+        "popularity_pct@k": 0.75099052540913,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 519.6894000400789,
+        "loo_hit@k": 1.0,
+        "loo_hit@50": 1.0,
+        "loo_mrr": 0.9285714285714286
+      },
+      "profile_language": "ja",
+      "dominant_genres": [
+        16,
+        10759,
+        10765
+      ],
+      "scores": {
+        "top1": 0.371,
+        "at_k": 0.272,
+        "spread_top_k": 0.09899999999999998,
+        "stdev_top50": 0.036757344844262074
+      },
+      "relevant_ranks": {
+        "120089": 3,
+        "220542": 8,
+        "94605": 15,
+        "33880": 27,
+        "95557": 10,
+        "60572": 2
+      },
+      "avoid_ranks": {
+        "2221": 575,
+        "1508": 540,
+        "82873": 272,
+        "291": 711
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 220150,
+          "title": "Pokémon Horizons",
+          "language": "ja",
+          "score": 0.371,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 60572,
+          "title": "Pokémon",
+          "language": "ja",
+          "score": 0.351,
+          "label": "relevant"
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 120089,
+          "title": "SPY x FAMILY",
+          "language": "ja",
+          "score": 0.336,
+          "label": "relevant"
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 91363,
+          "title": "What If...?",
+          "language": "en",
+          "score": 0.325,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 65733,
+          "title": "Doraemon",
+          "language": "ja",
+          "score": 0.304,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 33217,
+          "title": "Young Justice",
+          "language": "en",
+          "score": 0.301,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 60554,
+          "title": "Star Wars Rebels",
+          "language": "en",
+          "score": 0.294,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 220542,
+          "title": "The Apothecary Diaries",
+          "language": "ja",
+          "score": 0.29,
+          "label": "relevant"
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 4194,
+          "title": "Star Wars: The Clone Wars",
+          "language": "en",
+          "score": 0.289,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 95557,
+          "title": "Invincible",
+          "language": "en",
+          "score": 0.287,
+          "label": "relevant"
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 111110,
+          "title": "ONE PIECE",
+          "language": "en",
+          "score": 0.282,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 2661,
+          "title": "Kamen Rider",
+          "language": "ja",
+          "score": 0.274,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 52814,
+          "title": "Halo",
+          "language": "en",
+          "score": 0.274,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 106379,
+          "title": "Fallout",
+          "language": "en",
+          "score": 0.272,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 94605,
+          "title": "Arcane",
+          "language": "en",
+          "score": 0.272,
+          "label": "relevant"
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.7098,
+          "contribution": 0.142
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0142,
+          "contribution": 0.0028
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.3457,
+          "contribution": 0.0346
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.4,
+          "contribution": 0.032
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8348,
+          "contribution": 0.0501
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.8267,
+          "contribution": 0.0248
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.5086,
+          "contribution": 0.0153
+        }
+      },
+      "loo_ranks": {
+        "95479": 1,
+        "30984": 1,
+        "46298": 1,
+        "12971": 2,
+        "127532": 1,
+        "117465": 1,
+        "209867": 1
+      }
+    },
+    {
+      "id": "israeli_drama",
+      "description": "Israeli security / serious drama (Fauda, Tehran, Shtisel) - Hebrew catalog has few keywords",
+      "metrics": {
+        "recall@k": 0.25,
+        "recall@50": 0.75,
+        "ndcg@k": 0.15333568434428194,
+        "mrr": 0.16666666666666666,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.0,
+        "popularity_pct@k": 0.2330749354005168,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 500.92369999038056,
+        "loo_hit@k": 0.2857142857142857,
+        "loo_hit@50": 0.5714285714285714,
+        "loo_mrr": 0.22931619922868535
+      },
+      "profile_language": "he",
+      "dominant_genres": [
+        18,
+        10768
+      ],
+      "scores": {
+        "top1": 0.381,
+        "at_k": 0.351,
+        "spread_top_k": 0.030000000000000027,
+        "stdev_top50": 0.017977363544190782
+      },
+      "relevant_ranks": {
+        "51803": 16,
+        "64708": 6,
+        "67694": 31,
+        "107013": 57,
+        "272712": 69,
+        "68371": 19,
+        "107387": 15,
+        "32210": 33
+      },
+      "avoid_ranks": {
+        "40308": 351,
+        "113955": 197,
+        "67712": 170,
+        "72956": 185
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 76882,
+          "title": "Shababnikim",
+          "language": "he",
+          "score": 0.381,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 83166,
+          "title": "Very Important Person",
+          "language": "he",
+          "score": 0.369,
+          "label": ""
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 65157,
+          "title": "Shchuna",
+          "language": "he",
+          "score": 0.369,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 87624,
+          "title": "PMTA",
+          "language": "he",
+          "score": 0.366,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 73485,
+          "title": "Betulot",
+          "language": "he",
+          "score": 0.363,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 64708,
+          "title": "Hostages",
+          "language": "he",
+          "score": 0.363,
+          "label": "relevant"
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 77434,
+          "title": "Harem",
+          "language": "he",
+          "score": 0.36,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 65160,
+          "title": "Summer Days",
+          "language": "he",
+          "score": 0.36,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 87636,
+          "title": "Stockholm",
+          "language": "he",
+          "score": 0.359,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 82060,
+          "title": "Autonomies",
+          "language": "he",
+          "score": 0.357,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 97326,
+          "title": "Unchained",
+          "language": "he",
+          "score": 0.357,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 83218,
+          "title": "The Conductor",
+          "language": "he",
+          "score": 0.356,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 51154,
+          "title": "Greenhouse",
+          "language": "he",
+          "score": 0.354,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 74043,
+          "title": "The Exchange Principle",
+          "language": "he",
+          "score": 0.352,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 107387,
+          "title": "The Beauty Queen of Jerusalem",
+          "language": "he",
+          "score": 0.351,
+          "label": "relevant"
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.6667,
+          "contribution": 0.1333
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0401,
+          "contribution": 0.008
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.6419,
+          "contribution": 0.0642
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 1.0,
+          "contribution": 0.08
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.5071,
+          "contribution": 0.0304
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.781,
+          "contribution": 0.0234
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.7219,
+          "contribution": 0.0217
+        }
+      },
+      "loo_ranks": {
+        "69557": 61,
+        "103913": 30,
+        "65312": 1,
+        "51157": 91,
+        "79720": 38,
+        "56017": 2,
+        "111150": 55
+      }
+    },
+    {
+      "id": "israeli_comedy",
+      "description": "Israeli comedy (Eretz Nehederet, Ramzor, Zehu Ze)",
+      "metrics": {
+        "recall@k": 0.4444444444444444,
+        "recall@50": 0.7777777777777778,
+        "ndcg@k": 0.34915063412713576,
+        "mrr": 0.5,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.0,
+        "popularity_pct@k": 0.22566752799310938,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 469.12730002077296,
+        "loo_hit@k": 0.5714285714285714,
+        "loo_hit@50": 0.8571428571428571,
+        "loo_mrr": 0.34447742733457015
+      },
+      "profile_language": "he",
+      "dominant_genres": [
+        35
+      ],
+      "scores": {
+        "top1": 0.386,
+        "at_k": 0.337,
+        "spread_top_k": 0.04899999999999999,
+        "stdev_top50": 0.028801388855400713
+      },
+      "relevant_ranks": {
+        "75576": 30,
+        "2987": 23,
+        "63395": 31,
+        "50968": 8,
+        "52059": 2,
+        "87670": 10,
+        "75690": 15,
+        "51096": 53,
+        "50956": 95
+      },
+      "avoid_ranks": {
+        "51157": 124,
+        "211159": 428,
+        "51803": 145
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 52057,
+          "title": "צחוק מעבודה",
+          "language": "he",
+          "score": 0.386,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 52059,
+          "title": "Nightclub",
+          "language": "he",
+          "score": 0.385,
+          "label": "relevant"
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 17335,
+          "title": "Shorts (Ktzarim)",
+          "language": "he",
+          "score": 0.382,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 39019,
+          "title": "Naor's Friends",
+          "language": "he",
+          "score": 0.379,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 37054,
+          "title": "The Office",
+          "language": "he",
+          "score": 0.377,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 55300,
+          "title": "בנות הזהב",
+          "language": "he",
+          "score": 0.37,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 51005,
+          "title": "The Israelis",
+          "language": "he",
+          "score": 0.363,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 50968,
+          "title": "Shemesh",
+          "language": "he",
+          "score": 0.353,
+          "label": "relevant"
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 55386,
+          "title": "Zanzouri",
+          "language": "he",
+          "score": 0.35,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 87670,
+          "title": "The Jews Are Coming",
+          "language": "he",
+          "score": 0.349,
+          "label": "relevant"
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 45011,
+          "title": "Echad Ha'am 101",
+          "language": "he",
+          "score": 0.345,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 75520,
+          "title": "Haverot",
+          "language": "he",
+          "score": 0.341,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 90875,
+          "title": "La Familia",
+          "language": "he",
+          "score": 0.339,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 17729,
+          "title": "The Comedy Store",
+          "language": "he",
+          "score": 0.339,
+          "label": ""
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 75690,
+          "title": "Tzomet Miller",
+          "language": "he",
+          "score": 0.337,
+          "label": "relevant"
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.8571,
+          "contribution": 0.1714
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0189,
+          "contribution": 0.0038
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.3724,
+          "contribution": 0.0372
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 1.0,
+          "contribution": 0.08
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.4983,
+          "contribution": 0.0299
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.9429,
+          "contribution": 0.0283
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.2952,
+          "contribution": 0.0089
+        }
+      },
+      "loo_ranks": {
+        "9179": 50,
+        "31243": 1,
+        "1089": 33,
+        "15969": 7,
+        "54844": 5,
+        "32357": 55,
+        "39723": 1
+      }
+    },
+    {
+      "id": "spanish_narco",
+      "description": "Spanish-language narco / crime telenovelas - Spanish catalog has no keywords or season counts",
+      "metrics": {
+        "recall@k": 0.14285714285714285,
+        "recall@50": 0.42857142857142855,
+        "ndcg@k": 0.07035680323970717,
+        "mrr": 0.07142857142857142,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 0.06666666666666667,
+        "diversity@k": 0.0,
+        "popularity_pct@k": 0.7126614987080103,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 441.244599991478,
+        "loo_hit@k": 0.42857142857142855,
+        "loo_hit@50": 1.0,
+        "loo_mrr": 0.21553657694962045
+      },
+      "profile_language": "es",
+      "dominant_genres": [
+        18,
+        80
+      ],
+      "scores": {
+        "top1": 0.362,
+        "at_k": 0.335,
+        "spread_top_k": 0.02699999999999997,
+        "stdev_top50": 0.026279337891202664
+      },
+      "relevant_ranks": {
+        "71446": 18,
+        "67335": 70,
+        "312182": 55,
+        "302463": 412,
+        "62455": 14,
+        "258462": 24,
+        "80240": 112
+      },
+      "avoid_ranks": {
+        "2282": 669,
+        "35338": 527,
+        "12513": 686,
+        "1446": 441
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 54650,
+          "title": "Power",
+          "language": "en",
+          "score": 0.362,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 40008,
+          "title": "Hannibal",
+          "language": "en",
+          "score": 0.362,
+          "label": ""
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 45094,
+          "title": "The Following",
+          "language": "en",
+          "score": 0.357,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 41727,
+          "title": "Banshee",
+          "language": "en",
+          "score": 0.356,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 58841,
+          "title": "Chicago P.D.",
+          "language": "en",
+          "score": 0.354,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 63351,
+          "title": "Narcos",
+          "language": "en",
+          "score": 0.353,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 66025,
+          "title": "Animal Kingdom",
+          "language": "en",
+          "score": 0.346,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 60059,
+          "title": "Better Call Saul",
+          "language": "en",
+          "score": 0.346,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 60622,
+          "title": "Fargo",
+          "language": "en",
+          "score": 0.345,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 32692,
+          "title": "Blue Bloods",
+          "language": "en",
+          "score": 0.344,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 71694,
+          "title": "Snowfall",
+          "language": "en",
+          "score": 0.344,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 69740,
+          "title": "Ozark",
+          "language": "en",
+          "score": 0.343,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 67384,
+          "title": "Goliath",
+          "language": "en",
+          "score": 0.34,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 62455,
+          "title": "Vis a vis",
+          "language": "es",
+          "score": 0.339,
+          "label": "relevant"
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 1409,
+          "title": "Sons of Anarchy",
+          "language": "en",
+          "score": 0.335,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.9048,
+          "contribution": 0.181
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.7067,
+          "contribution": 0.0707
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.4,
+          "contribution": 0.032
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.7318,
+          "contribution": 0.0439
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.6933,
+          "contribution": 0.0208
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "loo_ranks": {
+        "44953": 18,
+        "31586": 1,
+        "43348": 8,
+        "71411": 6,
+        "63764": 23,
+        "31268": 18,
+        "74428": 16
+      }
+    },
+    {
+      "id": "eclectic_prestige",
+      "description": "Broad taste across genres (Breaking Bad, Friends, GoT, Black Mirror, The Crown)",
+      "metrics": {
+        "recall@k": 0.14285714285714285,
+        "recall@50": 0.2857142857142857,
+        "ndcg@k": 0.07035680323970717,
+        "mrr": 0.07142857142857142,
+        "hit@k": 1.0,
+        "avoid@k": 0.0,
+        "genre_match@k": 1.0,
+        "language_match@k": 1.0,
+        "diversity@k": 0.4676190476190477,
+        "popularity_pct@k": 0.7870801033591731,
+        "excluded_by_dislikes": 0,
+        "latency_ms": 475.5773000069894,
+        "loo_hit@k": 0.0,
+        "loo_hit@50": 0.0,
+        "loo_mrr": 0.007692827515960861
+      },
+      "profile_language": "en",
+      "dominant_genres": [
+        18,
+        9648,
+        10765
+      ],
+      "scores": {
+        "top1": 0.299,
+        "at_k": 0.279,
+        "spread_top_k": 0.019999999999999962,
+        "stdev_top50": 0.0071015772895885515
+      },
+      "relevant_ranks": {
+        "95396": 150,
+        "76331": 130,
+        "100088": 249,
+        "87108": 156,
+        "46648": 34,
+        "60059": 14,
+        "63247": 229
+      },
+      "avoid_ranks": {
+        "502": 595,
+        "12225": 522,
+        "1508": 459,
+        "14658": 553
+      },
+      "top": [
+        {
+          "rank": 1,
+          "tmdb_id": 39351,
+          "title": "Grimm",
+          "language": "en",
+          "score": 0.299,
+          "label": ""
+        },
+        {
+          "rank": 2,
+          "tmdb_id": 39276,
+          "title": "Unforgettable",
+          "language": "en",
+          "score": 0.293,
+          "label": ""
+        },
+        {
+          "rank": 3,
+          "tmdb_id": 1415,
+          "title": "Elementary",
+          "language": "en",
+          "score": 0.29,
+          "label": ""
+        },
+        {
+          "rank": 4,
+          "tmdb_id": 1411,
+          "title": "Person of Interest",
+          "language": "en",
+          "score": 0.287,
+          "label": ""
+        },
+        {
+          "rank": 5,
+          "tmdb_id": 46896,
+          "title": "The Originals",
+          "language": "en",
+          "score": 0.285,
+          "label": ""
+        },
+        {
+          "rank": 6,
+          "tmdb_id": 63639,
+          "title": "The Expanse",
+          "language": "en",
+          "score": 0.284,
+          "label": ""
+        },
+        {
+          "rank": 7,
+          "tmdb_id": 31917,
+          "title": "Pretty Little Liars",
+          "language": "en",
+          "score": 0.282,
+          "label": ""
+        },
+        {
+          "rank": 8,
+          "tmdb_id": 10545,
+          "title": "True Blood",
+          "language": "en",
+          "score": 0.281,
+          "label": ""
+        },
+        {
+          "rank": 9,
+          "tmdb_id": 1705,
+          "title": "Fringe",
+          "language": "en",
+          "score": 0.28,
+          "label": ""
+        },
+        {
+          "rank": 10,
+          "tmdb_id": 39272,
+          "title": "Once Upon a Time",
+          "language": "en",
+          "score": 0.28,
+          "label": ""
+        },
+        {
+          "rank": 11,
+          "tmdb_id": 48866,
+          "title": "The 100",
+          "language": "en",
+          "score": 0.28,
+          "label": ""
+        },
+        {
+          "rank": 12,
+          "tmdb_id": 1403,
+          "title": "Marvel's Agents of S.H.I.E.L.D.",
+          "language": "en",
+          "score": 0.28,
+          "label": ""
+        },
+        {
+          "rank": 13,
+          "tmdb_id": 5920,
+          "title": "The Mentalist",
+          "language": "en",
+          "score": 0.279,
+          "label": ""
+        },
+        {
+          "rank": 14,
+          "tmdb_id": 60059,
+          "title": "Better Call Saul",
+          "language": "en",
+          "score": 0.279,
+          "label": "relevant"
+        },
+        {
+          "rank": 15,
+          "tmdb_id": 1419,
+          "title": "Castle",
+          "language": "en",
+          "score": 0.279,
+          "label": ""
+        }
+      ],
+      "features": {
+        "genres": {
+          "weight": 0.2,
+          "mean_similarity": 0.4092,
+          "contribution": 0.0818
+        },
+        "keywords": {
+          "weight": 0.2,
+          "mean_similarity": 0.0132,
+          "contribution": 0.0026
+        },
+        "embedding": {
+          "weight": 0.3,
+          "mean_similarity": 0.0,
+          "contribution": 0.0
+        },
+        "year_proximity": {
+          "weight": 0.1,
+          "mean_similarity": 0.5905,
+          "contribution": 0.059
+        },
+        "origin_country": {
+          "weight": 0.08,
+          "mean_similarity": 0.5714,
+          "contribution": 0.0457
+        },
+        "popularity": {
+          "weight": 0.06,
+          "mean_similarity": 0.8197,
+          "contribution": 0.0492
+        },
+        "content_rating": {
+          "weight": 0.03,
+          "mean_similarity": 0.8629,
+          "contribution": 0.0259
+        },
+        "number_of_seasons": {
+          "weight": 0.03,
+          "mean_similarity": 0.6495,
+          "contribution": 0.0195
+        }
+      },
+      "loo_ranks": {
+        "1396": 103,
+        "1668": 536,
+        "1399": 70,
+        "66732": 202,
+        "42009": 97,
+        "19885": 118,
+        "65494": 235
+      }
+    }
+  ]
+}

@@ -240,3 +240,6 @@ logs/
 # Git
 # =====================================
 *.orig
+
+# Local evaluation database cluster (see docs/evaluation.md)
+.evaldb/

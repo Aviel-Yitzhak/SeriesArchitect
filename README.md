@@ -64,6 +64,8 @@ Product analytics run on PostHog, with events sent from the browser so that each
 - **Main metric: the share of visitors who see their picks and open at least one.** It is a proxy for interest in the picks. Direct like/dislike feedback on picks was removed to keep that screen simple, so pick quality is also explored in user interviews.
 - **Activation funnel:** landing → filters → rating → reaching the like threshold → seeing recommendations. It shows where people give up.
 
+**Offline algorithm quality:** 12 fixed test profiles with hand-picked "should see" and "must not see" series, scored before and after every algorithm change (recall, nDCG, leave-one-out, language match, diversity). Baseline and method: [docs/evaluation.md](docs/evaluation.md).
+
 Every 10 minutes an automated health check confirms that the site, the database and the catalog are up, and it emails me when one isn't. It was added after I found that the live site had been running an old version for two weeks without anyone noticing (details in the changelog below).
 
 ## Roadmap
@@ -112,7 +114,7 @@ src/series_architect/
 ├── config.py, db.py, logging_config.py, posthog_logs.py
 ├── etl/            # TMDB ingestion: tmdb.py, catalog.py (CLI), embeddings.py
 ├── recommender/    # service.py (public API), similarity.py, features.py, filters.py, constants.py
-├── evaluation/     # benchmark.py: compares results with TMDB "similar"
+├── evaluation/     # harness.py + profiles.json: offline evaluation (series-eval); benchmark.py: TMDB "similar"
 └── web/            # Flask app factory, routes (incl. /health), templates, static
 tests/              # pytest suite
 .github/workflows/  # ci.yml, keep-alive.yml, catalog-refresh.yml
@@ -145,12 +147,15 @@ pytest                 # tests
 ruff format src tests  # format
 ruff check src tests   # lint
 python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
+series-eval run --label my-change                 # offline evaluation, see docs/evaluation.md
+series-eval compare evaluation_results/OLD.json evaluation_results/NEW.json
 ```
 
 ### Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | Added a repeatable offline evaluation (12 fixed profiles, `series-eval`) and measured the baseline before any algorithm change. |
 | 2026-12-17 | Picks page simplified: no like/dislike buttons and no match label on picks. 15 picks on one screen, at `/picks`. |
 | 2026-12-17 | Redesign: a landing page, a dark cinematic UI, filters pinned while scrolling, green and red ratings, a top-pick card, match percentiles and a mobile layout. |
 | 2026-12-16 | Added a health check, failure alerts, the weekly catalog refresh, browser analytics and feedback on recommendations. Fixed production deploys: the Render start command still pointed at the pre-refactor layout, so every deploy since 2026-12-02 had failed while the old version kept serving. |
