@@ -63,6 +63,11 @@ def landing():
     return render_template("landing.html", catalog_size=label)
 
 
+@bp.route("/how-it-works")
+def how_it_works():
+    return render_template("how.html")
+
+
 @bp.route("/rate")
 def index():
     return render_template("index.html", genres=list(GENRE_CATEGORIES.keys()))

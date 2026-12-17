@@ -6,7 +6,7 @@
 </head>
 <body>
     <header class="site-header">
-        <div class="wrap">
+        <div class="wrap wrap--wide">
             {% include "_brand.html" %}
             <div class="progress">
                 <span class="progress-label">Step 1 of 2</span>
@@ -18,13 +18,13 @@
     </header>
 
     <main class="page-pad-bottom">
-        <div class="wrap" style="padding-top: 36px">
+        <div class="wrap wrap--wide" style="padding-top: 36px">
             <h1 class="page-title" style="margin-top: 0">Rate shows you've watched</h1>
             <p class="page-lead">Like 10 to unlock your picks. Skip anything you haven't seen.</p>
         </div>
 
         <div class="filter-bar" role="search" aria-label="Filter series">
-            <div class="wrap">
+            <div class="wrap wrap--wide">
                 <div class="filter-menus">
                     <div class="menu" data-menu="languages">
                         <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-languages" aria-label="Language filter">
@@ -90,7 +90,7 @@
             </div>
         </div>
 
-        <div class="wrap">
+        <div class="wrap wrap--wide">
             <div id="series-grid" class="poster-grid" aria-live="polite">
                 <div class="empty-state">Loading series…</div>
             </div>
@@ -98,7 +98,7 @@
     </main>
 
     <div class="bottom-bar">
-        <div class="wrap">
+        <div class="wrap wrap--wide">
             <p class="likes-summary"><strong id="likes-count">0</strong> <span>of 10 likes · <span id="likes-left">10 to go</span></span></p>
             <div id="liked-thumbnails" class="thumbs" aria-label="Shows you liked"></div>
             <button type="button" id="continue-btn" class="btn btn-primary btn-lg" disabled>See recommendations</button>

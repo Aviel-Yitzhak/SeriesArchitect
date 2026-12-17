@@ -5,85 +5,36 @@
     <title>Series Architect – Find your next series in two minutes</title>
     <meta name="description" content="Like ten shows you already know and get 14 TV series picked for your taste. No sign-up.">
 </head>
-<body>
+<body class="screen">
     <header class="site-header site-header--plain">
         <div class="wrap">
             {% include "_brand.html" %}
             <nav class="nav" aria-label="Main">
-                <a href="#how" class="nav-link">How it works</a>
+                <a href="{{ url_for('main.how_it_works') }}" class="nav-link">How it works</a>
                 <a href="{{ url_for('main.index') }}" class="btn btn-primary" data-cta="header">Start rating</a>
             </nav>
         </div>
     </header>
 
-    <main>
-        <section class="hero">
-            <div class="wrap">
-                <div class="hero-copy">
-                    <p class="eyebrow">TV picks for viewers in Israel</p>
-                    <h1 class="hero-title">Find your next series in two minutes.</h1>
-                    <p class="hero-lead">Like ten shows you already know. Get 14 picks matched on plot, tone and style, not just genre. No sign-up.</p>
-                    <div class="hero-actions">
-                        <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-lg" data-cta="hero">
-                            Start rating
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                        </a>
-                        <a href="#how" class="btn btn-ghost btn-lg">How it works</a>
-                    </div>
-                    <p class="hero-note">{{ catalog_size }} series in English, Hebrew, Spanish and Japanese</p>
+    <main class="hero screen-main">
+        <div class="wrap">
+            <div class="hero-copy">
+                <p class="eyebrow">TV picks for viewers in Israel</p>
+                <h1 class="hero-title">Find your next series in two minutes.</h1>
+                <p class="hero-lead">Like ten shows you already know. Get 14 picks matched on plot, tone and style, not just genre. No sign-up.</p>
+                <div class="hero-actions">
+                    <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-lg" data-cta="hero">
+                        Start rating
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                    <a href="{{ url_for('main.how_it_works') }}" class="btn btn-ghost btn-lg">How it works</a>
                 </div>
-                <div class="hero-art" id="hero-art" aria-hidden="true">
-                    {% for _ in range(6) %}<div class="poster"></div>{% endfor %}
-                </div>
+                <p class="hero-note">{{ catalog_size }} series in English, Hebrew, Spanish and Japanese</p>
             </div>
-        </section>
-
-        <section id="how" class="band">
-            <div class="wrap section">
-                <h2 class="section-title">How it works</h2>
-                <div class="steps">
-                    <div class="step">
-                        <div class="step-num">1</div>
-                        <h3>Rate what you know</h3>
-                        <p>Thumbs up or down on series you have watched. Narrow the list by language, decade or genre if you like.</p>
-                    </div>
-                    <div class="step">
-                        <div class="step-num">2</div>
-                        <h3>We compare on 8 signals</h3>
-                        <p>Plot and themes, genres, keywords, era, country, popularity, age rating and length. Shows close to a dislike are left out.</p>
-                    </div>
-                    <div class="step">
-                        <div class="step-num">3</div>
-                        <h3>Get 14 picks</h3>
-                        <p>Open any pick for the details. Tell us whether it landed, so the picks get better for everyone.</p>
-                    </div>
-                </div>
+            <div class="hero-art" id="hero-art" aria-hidden="true">
+                {% for _ in range(6) %}<div class="poster"></div>{% endfor %}
             </div>
-        </section>
-
-        <section class="wrap section">
-            <div class="reasons">
-                <div class="reason">
-                    <h3>More than genre</h3>
-                    <p>Liking Breaking Bad shouldn't mean every crime show. Semantic matching reads what a story is about.</p>
-                </div>
-                <div class="reason">
-                    <h3>A "no" really counts</h3>
-                    <p>Dislike a sitcom and its look-alikes are removed, not just pushed down the list.</p>
-                </div>
-                <div class="reason">
-                    <h3>Nothing to sign up for</h3>
-                    <p>No account, no email. Your ratings stay in this visit.</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="wrap" style="padding-bottom: 80px">
-            <div class="cta-card">
-                <h2>Ready? It takes about two minutes.</h2>
-                <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-lg" data-cta="footer">Start rating</a>
-            </div>
-        </section>
+        </div>
     </main>
 
     <footer class="site-footer">

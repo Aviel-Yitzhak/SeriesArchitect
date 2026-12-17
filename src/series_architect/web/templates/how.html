@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    {% include "_head.html" %}
+    <title>How it works – Series Architect</title>
+</head>
+<body class="screen">
+    <header class="site-header site-header--plain">
+        <div class="wrap">
+            {% include "_brand.html" %}
+        </div>
+    </header>
+
+    <main class="screen-main">
+        <div class="wrap how">
+            <h1 class="section-title">How it works</h1>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-num">1</div>
+                    <h2>Rate what you know</h2>
+                    <p>Thumbs up or down on series you have watched. Narrow the list by language, decade or genre if you like.</p>
+                </div>
+                <div class="step">
+                    <div class="step-num">2</div>
+                    <h2>We compare on 8 signals</h2>
+                    <p>Plot and themes, genres, keywords, era, country, popularity, age rating and length.</p>
+                </div>
+                <div class="step">
+                    <div class="step-num">3</div>
+                    <h2>Get 14 picks</h2>
+                    <p>Open any pick for the details, and tell us whether it landed so the picks get better.</p>
+                </div>
+            </div>
+            <ul class="reasons">
+                <li><strong>More than genre.</strong> Semantic matching reads what a story is about.</li>
+                <li><strong>A "no" really counts.</strong> Look-alikes of a show you dislike are removed.</li>
+                <li><strong>Nothing to sign up for.</strong> No account, no email.</li>
+            </ul>
+            <div class="how-actions">
+                <a href="{{ url_for('main.landing') }}" class="btn btn-ghost btn-lg">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                    Back
+                </a>
+                <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-lg">Start rating</a>
+            </div>
+        </div>
+    </main>
+    <script>track('how_it_works_viewed', { referrer: document.referrer || null });</script>
+</body>
+</html>
