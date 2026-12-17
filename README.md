@@ -21,11 +21,11 @@ People in Israel who watch series on more than one service, know what they like,
 
 1. **Narrow it down (optional).** Filter chips for language (English, Hebrew, Spanish, Japanese), decade and genre stay pinned while you scroll.
 2. **Rate what you know.** Thumbs up (green) or down (red) on series you've watched. A progress bar tracks your likes.
-3. **Get 15 picks.** The top pick gets a card of its own. Every pick shows how it ranks, opens details, and can be rated as a good or bad recommendation.
+3. **Get 15 picks.** The top pick gets a card of its own, and every pick opens a details window.
 
 ![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
 
-![Recommendations: a top pick and 13 more, each with feedback buttons](docs/screenshots/recommendations.jpg)
+![Recommendations: a top pick and 14 more](docs/screenshots/recommendations.jpg)
 
 Under the hood, every series in the catalog (currently 775) is compared to a profile built from your likes, on eight signals:
 
@@ -42,7 +42,7 @@ Under the hood, every series in the catalog (currently 775) is compared to a pro
 
 Series that are too similar to something you **disliked** (similarity of 0.7 or more) are removed, even if they score well otherwise.
 
-Each pick is labeled with its **match percentile**, for example "Top 1%", meaning it scored higher than 99% of the series it was compared with. Raw scores are averages of similarities and sit in a narrow band (about 0.28 to 0.37 in production), so showing them directly ("37% match") would undersell good picks and barely tell them apart.
+Picks are shown in rank order with no score on them. Raw scores are averages of similarities and sit in a narrow band (about 0.28 to 0.37 in production). A percentile label ("Top 1%") was tried, but almost every pick read 1% or 2%, so it told users nothing. The engine still returns `match_percentile` for analysis.
 
 ## Product decisions
 
@@ -51,7 +51,8 @@ Each pick is labeled with its **match percentile**, for example "Top 1%", meanin
 | **Content-based, not collaborative filtering** | There is no user base to learn from yet. Content similarity works from the first visitor. | Less serendipity: it won't surface "people like you also loved..." surprises |
 | **Ask for ratings first, no sign-up** | Zero friction to try it, and there's no account data to protect | Ratings live in the session only; nothing is remembered between visits |
 | **A minimum number of likes before recommending** | Fewer likes produce a noisy profile and weak picks | Possible drop-off before users see any value. This is the first hypothesis I'm testing (below). |
-| **Show a percentile, not the raw score** | The raw score spans only 0.28 to 0.37, so it reads as weak and doesn't separate picks | "Top 1%" is relative: it says how a pick ranks, not how close it is in absolute terms |
+| **No match score on picks** | The raw score spans only 0.28 to 0.37, and a percentile showed "Top 1%" on nearly every card | Users can't tell how strong a pick is; the order carries that |
+| **No like/dislike on picks (for now)** | Keeps the picks screen clean and on one screen | No direct quality signal: opening a pick's details is used as a proxy until a lighter feedback mechanism is designed |
 | **A landing page before rating** | Visitors arrived straight on a grid of posters with no explanation of what they were doing or why | One more step before value, measured in the funnel (`landing_viewed` → `rate_viewed`) |
 | **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
 | **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
@@ -60,7 +61,7 @@ Each pick is labeled with its **match percentile**, for example "Top 1%", meanin
 
 Product analytics run on PostHog, with events sent from the browser so that each visitor's steps link into one funnel. There are no session recordings, and Do Not Track is respected.
 
-- **North star: the share of recommendations rated as good picks.** It measures the thing the product promises.
+- **Main metric: the share of visitors who see their picks and open at least one.** It is a proxy for interest in the picks. Direct like/dislike feedback on picks was removed to keep that screen simple, so pick quality is also explored in user interviews.
 - **Activation funnel:** landing → filters → rating → reaching the like threshold → seeing recommendations. It shows where people give up.
 
 Every 10 minutes an automated health check confirms that the site, the database and the catalog are up, and it emails me when one isn't. It was added after I found that the live site had been running an old version for two weeks without anyone noticing (details in the changelog below).
@@ -74,7 +75,7 @@ Every 10 minutes an automated health check confirms that the site, the database 
 3. Picks are too predictable (series users already know).
 4. Nothing brings users back for a second visit.
 
-**Next:** the feature with the strongest evidence from that research. The leading candidates are showing Israeli streaming availability on every pick and a shorter onboarding. It will come with a written PRD and a before/after comparison of the north-star metric.
+**Next:** the feature with the strongest evidence from that research. The leading candidates are showing Israeli streaming availability on every pick and a shorter onboarding. It will come with a written PRD and a before/after comparison of the main metric.
 
 **Later:** saved lists and accounts, collaborative signals once there are enough users, and regions beyond Israel.
 
@@ -150,6 +151,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | Picks page simplified: no like/dislike buttons and no match label on picks. 15 picks on one screen, at `/picks`. |
 | 2026-12-17 | Redesign: a landing page, a dark cinematic UI, filters pinned while scrolling, green and red ratings, a top-pick card, match percentiles and a mobile layout. |
 | 2026-12-16 | Added a health check, failure alerts, the weekly catalog refresh, browser analytics and feedback on recommendations. Fixed production deploys: the Render start command still pointed at the pre-refactor layout, so every deploy since 2026-12-02 had failed while the old version kept serving. |
 | 2026-12-02 | Restructured into a package (`src/series_architect`), with tests and CI |
