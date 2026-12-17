@@ -218,6 +218,14 @@ a:hover { color: var(--accent-hover); }
 .top-pick-overview { margin: 0; color: var(--soft); font-size: 16px; line-height: 1.55; max-width: 680px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .top-pick-actions { display: flex; gap: 10px; margin-top: auto; flex-wrap: wrap; }
 .section-sub { margin: 48px 0 0; font-size: 20px; font-weight: 600; }
+#series-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 22px 16px; }
+#series-grid .card-title { font-size: 13px; }
+#series-grid .poster-fallback { font-size: 15px; padding: 12px; }
+#series-grid .vote { height: 40px; border-radius: 10px; }
+#series-grid .vote svg { width: 18px; height: 18px; }
+.poster-btn { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; border-radius: var(--radius); }
+.poster-btn:hover .poster img { transform: scale(1.03); }
+.poster img { transition: transform .2s ease; }
 #recommendations-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .rec-card .poster-btn { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
 .rec-card.disliked .poster { opacity: 0.4; }
@@ -255,7 +263,8 @@ a:hover { color: var(--accent-hover); }
     .menu-label { display: none; }
     .menu-btn { padding: 0 12px; }
     .menu-panel, .menu-panel--wide { position: fixed; left: 20px; right: 20px; top: auto; width: auto; margin-top: 8px; max-height: 60vh; overflow: auto; }
-    #recommendations-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #recommendations-grid, #series-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #series-grid .vote { height: 44px; }
     .filter-bar .wrap { flex-wrap: wrap; }
     .search { flex: 1 1 100%; min-width: 0; }
     .thumbs { display: none; }

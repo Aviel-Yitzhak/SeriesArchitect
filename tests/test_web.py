@@ -118,3 +118,16 @@ def test_health_database_down_hides_details(client, monkeypatch):
     response = client.get("/health")
     assert response.status_code == 503
     assert b"hunter2" not in response.data
+
+
+def test_series_details_returns_display_fields(client, monkeypatch):
+    fake = [{"tmdb_id": 7, "title_en": "Silo", "score": 0.0, "match_percentile": None, "genres": ["Drama"]}]
+    monkeypatch.setattr(routes.service, "enrich_recommendations", lambda rows: fake)
+    data = client.get("/api/series/7").get_json()["series"]
+    assert data["title_en"] == "Silo"
+    assert "score" not in data and "match_percentile" not in data
+
+
+def test_series_details_not_found(client, monkeypatch):
+    monkeypatch.setattr(routes.service, "enrich_recommendations", lambda rows: [])
+    assert client.get("/api/series/999").status_code == 404

@@ -109,6 +109,20 @@ def get_series():
     return jsonify({"series": series_list})
 
 
+@bp.route("/api/series/<int:tmdb_id>")
+def series_details(tmdb_id: int):
+    """Details for one series, for the info window on the rating page."""
+    try:
+        rows = service.enrich_recommendations([(tmdb_id, 0.0)])
+    except Exception:
+        logger.exception("Failed to load details for %s", tmdb_id)
+        return jsonify({"error": "Could not load details"}), 500
+    if not rows:
+        return jsonify({"error": "Not found"}), 404
+    details = {k: v for k, v in rows[0].items() if k not in ("score", "match_percentile")}
+    return jsonify({"series": details})
+
+
 @bp.route("/api/save-ratings", methods=["POST"])
 def save_ratings():
     data = request.get_json(silent=True) or {}
