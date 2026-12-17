@@ -254,8 +254,6 @@ a:hover { color: var(--accent-hover); }
     .rec-card .poster-btn { flex: 1; min-height: 0; }
     .rec-card .poster { aspect-ratio: auto; height: 100%; }
     .rec-card .card-title { min-height: 0; -webkit-line-clamp: 1; white-space: nowrap; display: block; text-overflow: ellipsis; }
-    .rec-card .vote-row { margin-top: 8px; }
-    .rec-card .vote { height: 40px; }
     .top-pick { flex-direction: column; flex-wrap: nowrap; gap: 14px; padding: 16px; min-height: 0; }
     .top-pick-poster { flex: 1; min-height: 0; }
     .top-pick-poster .poster { aspect-ratio: auto; height: 100%; }
@@ -265,7 +263,7 @@ a:hover { color: var(--accent-hover); }
     .top-pick-actions { margin-top: 0; }
     .top-pick-actions .vote-pill { flex: 1 1 0; min-width: 0; padding: 0 10px; gap: 6px; min-height: 44px; font-size: 13px; white-space: nowrap; }
     .top-pick-actions .vote-pill svg { width: 18px; height: 18px; }
-    .top-pick-actions .btn-ghost { flex: 1 1 100%; min-height: 40px; }
+    .top-pick-actions .btn-ghost { flex: 1 1 100%; min-height: 44px; }
     .top-pick-meta { font-size: 13px; }
 }
 @media (min-width: 1000px) and (max-height: 860px) {
