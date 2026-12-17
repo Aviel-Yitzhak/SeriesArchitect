@@ -51,6 +51,10 @@ function initializeFilters() {
     });
 
     document.getElementById('clear-all-btn').addEventListener('click', clearAllFilters);
+    document.querySelectorAll('[data-clear]').forEach(btn => {
+        btn.addEventListener('click', () => clearCategory(btn.dataset.clear));
+    });
+    setupMenus();
 
     const searchInput = document.getElementById('search-input');
     const clearSearchBtn = document.getElementById('clear-search');
@@ -75,6 +79,61 @@ function handleFilterClick(button) {
     applyFiltersAndReload();
 }
 
+/* Filter menus: one icon button per category, each opening a small panel. */
+function setupMenus() {
+    document.querySelectorAll('.menu').forEach(menu => {
+        const btn = menu.querySelector('.menu-btn');
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = btn.getAttribute('aria-expanded') === 'true';
+            closeMenus();
+            if (!open) openMenu(menu);
+        });
+        menu.querySelector('.menu-panel').addEventListener('click', e => e.stopPropagation());
+    });
+    document.addEventListener('click', closeMenus);
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const open = document.querySelector('.menu-btn[aria-expanded="true"]');
+        closeMenus();
+        if (open) open.focus();
+    });
+}
+
+function openMenu(menu) {
+    menu.querySelector('.menu-btn').setAttribute('aria-expanded', 'true');
+    menu.querySelector('.menu-panel').hidden = false;
+    track('filter_menu_opened', { menu: menu.dataset.menu });
+}
+
+function closeMenus() {
+    document.querySelectorAll('.menu').forEach(menu => {
+        menu.querySelector('.menu-btn').setAttribute('aria-expanded', 'false');
+        menu.querySelector('.menu-panel').hidden = true;
+    });
+}
+
+function updateFilterCounts() {
+    ['languages', 'decades', 'genres'].forEach(category => {
+        const n = state[category].size;
+        const badge = document.querySelector(`[data-count="${category}"]`);
+        badge.textContent = n;
+        badge.hidden = n === 0;
+        badge.closest('.menu-btn').classList.toggle('active', n > 0);
+    });
+    document.getElementById('clear-all-btn').hidden = !hasActiveFilters();
+}
+
+function clearCategory(category) {
+    if (state[category].size === 0) return;
+    state[category].clear();
+    document.querySelectorAll(`[data-category="${category}"]`).forEach(btn => {
+        btn.classList.remove('selected');
+        btn.setAttribute('aria-pressed', 'false');
+    });
+    applyFiltersAndReload();
+}
+
 function hasActiveFilters() {
     return state.languages.size + state.decades.size + state.genres.size > 0;
 }
@@ -96,7 +155,7 @@ function applyFiltersAndReload() {
         decades: [...state.decades],
         genres: [...state.genres]
     });
-    document.getElementById('clear-all-btn').hidden = !hasActiveFilters();
+    updateFilterCounts();
     state.currentPage = 0;
     state.displayedSeries = [];
     loadInitialSeries();
@@ -216,6 +275,7 @@ function createSeriesCard(series) {
     const title = document.createElement('p');
     title.className = 'card-title';
     title.textContent = series.title;
+    title.title = series.title;  // full name when it is cut to two lines
 
     const row = document.createElement('div');
     row.className = 'vote-row';
@@ -351,7 +411,7 @@ function goToRecommendations() {
         .catch(error => {
             console.error('Error saving ratings:', error);
             btn.disabled = false;
-            btn.textContent = 'See my 14 picks';
+            btn.textContent = 'See recommendations';
         });
 }
 

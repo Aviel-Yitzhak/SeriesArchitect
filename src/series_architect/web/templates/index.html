@@ -25,22 +25,59 @@
 
         <div class="filter-bar" role="search" aria-label="Filter series">
             <div class="wrap">
-                <div class="chip-groups">
-                    <button type="button" class="chip" data-category="languages" data-value="en">English</button>
-                    <button type="button" class="chip" data-category="languages" data-value="he">Hebrew</button>
-                    <button type="button" class="chip" data-category="languages" data-value="es">Spanish</button>
-                    <button type="button" class="chip" data-category="languages" data-value="ja">Japanese</button>
-                    <span class="chip-sep" aria-hidden="true"></span>
-                    <button type="button" class="chip" data-category="decades" data-value="1980">1980s</button>
-                    <button type="button" class="chip" data-category="decades" data-value="1990">1990s</button>
-                    <button type="button" class="chip" data-category="decades" data-value="2000">2000s</button>
-                    <button type="button" class="chip" data-category="decades" data-value="2010">2010s</button>
-                    <button type="button" class="chip" data-category="decades" data-value="2020">2020s</button>
-                    <span class="chip-sep" aria-hidden="true"></span>
-                    {% for genre in genres %}
-                    <button type="button" class="chip" data-category="genres" data-value="{{ genre }}">{{ genre }}</button>
-                    {% endfor %}
-                    <button type="button" class="chip chip-clear" id="clear-all-btn" hidden>Clear filters</button>
+                <div class="filter-menus">
+                    <div class="menu" data-menu="languages">
+                        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-languages" aria-label="Language filter">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                            <span class="menu-label">Language</span>
+                            <span class="menu-count" data-count="languages" hidden></span>
+                            <svg class="menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                        <div class="menu-panel" id="menu-languages" role="group" aria-label="Language" hidden>
+                            <div class="menu-options">
+                            <button type="button" class="chip" data-category="languages" data-value="en">English</button>
+                            <button type="button" class="chip" data-category="languages" data-value="he">Hebrew</button>
+                            <button type="button" class="chip" data-category="languages" data-value="es">Spanish</button>
+                            <button type="button" class="chip" data-category="languages" data-value="ja">Japanese</button>
+                            </div>
+                            <button type="button" class="menu-clear" data-clear="languages">Clear</button>
+                        </div>
+                    </div>
+                    <div class="menu" data-menu="decades">
+                        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-decades" aria-label="Decade filter">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                            <span class="menu-label">Decade</span>
+                            <span class="menu-count" data-count="decades" hidden></span>
+                            <svg class="menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                        <div class="menu-panel" id="menu-decades" role="group" aria-label="Decade" hidden>
+                            <div class="menu-options">
+                            <button type="button" class="chip" data-category="decades" data-value="1980">1980s</button>
+                            <button type="button" class="chip" data-category="decades" data-value="1990">1990s</button>
+                            <button type="button" class="chip" data-category="decades" data-value="2000">2000s</button>
+                            <button type="button" class="chip" data-category="decades" data-value="2010">2010s</button>
+                            <button type="button" class="chip" data-category="decades" data-value="2020">2020s</button>
+                            </div>
+                            <button type="button" class="menu-clear" data-clear="decades">Clear</button>
+                        </div>
+                    </div>
+                    <div class="menu" data-menu="genres">
+                        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-genres" aria-label="Genre filter">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h9v7a4.5 4.5 0 0 1-9 0z"/><path d="M12 9h9v7a4.5 4.5 0 0 1-9 0"/><path d="M6 8h.01M9 8h.01M15 13h.01M18 13h.01M15.5 17a2 2 0 0 0 2 0"/></svg>
+                            <span class="menu-label">Genre</span>
+                            <span class="menu-count" data-count="genres" hidden></span>
+                            <svg class="menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                        <div class="menu-panel menu-panel--wide" id="menu-genres" role="group" aria-label="Genre" hidden>
+                            <div class="menu-options">
+                            {% for genre in genres %}
+                            <button type="button" class="chip" data-category="genres" data-value="{{ genre }}">{{ genre }}</button>
+                            {% endfor %}
+                            </div>
+                            <button type="button" class="menu-clear" data-clear="genres">Clear</button>
+                        </div>
+                    </div>
+                    <button type="button" class="chip chip-clear" id="clear-all-btn" hidden>Clear all</button>
                 </div>
                 <label class="search">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -64,7 +101,7 @@
         <div class="wrap">
             <p class="likes-summary"><strong id="likes-count">0</strong> <span>of 10 likes · <span id="likes-left">10 to go</span></span></p>
             <div id="liked-thumbnails" class="thumbs" aria-label="Shows you liked"></div>
-            <button type="button" id="continue-btn" class="btn btn-primary btn-lg" disabled>See my 14 picks</button>
+            <button type="button" id="continue-btn" class="btn btn-primary btn-lg" disabled>See recommendations</button>
         </div>
     </div>
 
