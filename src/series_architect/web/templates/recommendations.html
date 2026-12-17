@@ -1,60 +1,53 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Your Recommendations - Series Architect</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/recommendations.css') }}">
-    {% include "_analytics.html" %}
+    {% include "_head.html" %}
+    <title>Your picks – Series Architect</title>
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <header class="rec-header">
-            <h1 class="rec-title">Your Personalized Picks</h1>
-            <p class="rec-subtitle">Based on your liked shows</p>
-        </header>
+    <header class="site-header">
+        <div class="wrap">
+            {% include "_brand.html" %}
+            <a href="{{ url_for('main.index') }}" class="btn btn-ghost">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                Rate again
+            </a>
+        </div>
+    </header>
 
-        <!-- Loading State -->
-        <div id="loading" class="loading-state">
-            <div class="spinner"></div>
-            <p>Finding your perfect matches...</p>
+    <main class="wrap" style="padding-top: 36px; padding-bottom: 72px">
+        <p class="eyebrow">Step 2 of 2</p>
+        <h1 class="page-title">Your 14 picks</h1>
+        <p class="page-lead" id="based-on">Ranked against every series we compared with your taste.</p>
+
+        <div id="status" class="status-msg" role="status">
+            <div class="spinner" aria-hidden="true"></div>
+            <p style="margin: 0">Finding your best matches…</p>
         </div>
 
-        <!-- Recommendations Grid -->
-        <div id="recommendations-grid" class="recommendations-grid" style="display: none;">
-            <!-- Cards will be inserted here by JS -->
-        </div>
-    </div>
+        <section id="top-pick" class="top-pick" aria-label="Top pick" hidden></section>
 
-    <!-- Modal for Series Details -->
-    <div id="series-modal" class="modal">
+        <h2 class="section-sub" id="more-title" hidden>More picks</h2>
+        <div id="recommendations-grid" class="poster-grid"></div>
+    </main>
+
+    <div id="series-modal" class="modal" aria-hidden="true">
         <div class="modal-overlay"></div>
-        <div class="modal-content">
-            <button class="modal-close" onclick="closeModal()">×</button>
-
-            <div class="modal-body">
-                <div class="modal-poster">
-                    <img id="modal-poster-img" src="" alt="">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <button type="button" class="modal-close" aria-label="Close">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <div class="modal-poster"><img id="modal-poster-img" src="" alt=""></div>
+            <div class="modal-info">
+                <span id="modal-match" class="match-pill" style="align-self: flex-start"></span>
+                <h2 id="modal-title"></h2>
+                <div id="modal-facts" class="facts"></div>
+                <p id="modal-overview" class="modal-overview"></p>
+                <div class="note-box">
+                    <p class="note-label">How good a match</p>
+                    <p id="modal-match-note"></p>
                 </div>
-
-                <div class="modal-info">
-                    <h2 id="modal-title"></h2>
-                    <div id="modal-rating" class="modal-rating"></div>
-                    <div id="modal-genres" class="modal-genres"></div>
-                    <div id="modal-years" class="modal-meta"></div>
-                    <div id="modal-status" class="modal-meta"></div>
-                    <div id="modal-country" class="modal-meta"></div>
-                    <div id="modal-streaming" class="modal-meta"></div>
-
-                    <div class="modal-overview">
-                        <h3>Overview</h3>
-                        <p id="modal-overview-text"></p>
-                    </div>
-
-                    <button class="modal-close-btn" onclick="closeModal()">Close</button>
-                </div>
+                <div class="modal-actions" id="modal-actions"></div>
             </div>
         </div>
     </div>

@@ -200,7 +200,9 @@ def calculate_recommendation_scores(user_profile, candidate_ids, weights=None):
     return scores
 
 
-def get_recommendations(user_ratings, candidate_ids, filters=None, top_n=10, weights=None):
+def get_recommendations(
+    user_ratings, candidate_ids, filters=None, top_n=10, weights=None, with_percentile=False
+):
     """
     Main recommendation function.
 
@@ -211,8 +213,11 @@ def get_recommendations(user_ratings, candidate_ids, filters=None, top_n=10, wei
         top_n: Number of recommendations to return
         weights: Custom feature weights (optional)
 
+        with_percentile: Also return each pick's match percentile (see below)
+
     Returns:
-        list: List of tuples (tmdb_id, score) - top N recommendations
+        list: List of tuples (tmdb_id, score) - top N recommendations, or
+        (tmdb_id, score, percentile) when ``with_percentile`` is set
     """
     # Validate ratings
     is_valid, error = validate_user_ratings(user_ratings)
@@ -241,7 +246,24 @@ def get_recommendations(user_ratings, candidate_ids, filters=None, top_n=10, wei
     scores = calculate_recommendation_scores(user_profile, filtered_candidates, weights)
 
     # Return top N
-    return scores[:top_n]
+    top = scores[:top_n]
+    if with_percentile:
+        return [(cid, score, match_percentile(scores, score)) for cid, score in top]
+    return top
+
+
+def match_percentile(scores, score):
+    """
+    Share of compared candidates (0-99) that scored lower than ``score``.
+
+    Raw scores are averages of similarities and sit in a narrow band (about
+    0.28-0.37 in production), so "37% match" would undersell a top pick. The
+    percentile says how a pick ranks against everything it was compared with.
+    """
+    if not scores:
+        return 0
+    lower = sum(1 for _, other in scores if other < score)
+    return min(99, int(100 * lower / len(scores)))
 
 
 # =====================================

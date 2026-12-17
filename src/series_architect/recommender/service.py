@@ -55,6 +55,7 @@ def get_recommendations(
         filters=filters,
         top_n=top_n,
         weights=weights,
+        with_percentile=True,
     )
     logger.info(
         "Generated %d recommendations from %d ratings and %d candidates",
@@ -65,17 +66,19 @@ def get_recommendations(
     return enrich_recommendations(scored)
 
 
-def enrich_recommendations(scored_results: list[tuple[int, float]]) -> list[dict[str, Any]]:
-    """Attach display metadata to ``(tmdb_id, score)`` pairs."""
+def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
+    """Attach display metadata to ``(tmdb_id, score[, percentile])`` tuples."""
     if not scored_results:
         return []
 
-    ids = [tmdb_id for tmdb_id, _ in scored_results]
+    ids = [row[0] for row in scored_results]
     genres = get_genre_names(ids)
     titles_he = get_hebrew_titles(ids)
 
     recommendations = []
-    for tmdb_id, score in scored_results:
+    for row in scored_results:
+        tmdb_id, score = row[0], row[1]
+        percentile = row[2] if len(row) > 2 else None
         data = get_series_data(tmdb_id)
         if not data:
             continue
@@ -86,6 +89,7 @@ def enrich_recommendations(scored_results: list[tuple[int, float]]) -> list[dict
                 "title_en": data.get("title_en", "Unknown"),
                 "title_he": titles_he.get(tmdb_id),
                 "score": round(score, 3),
+                "match_percentile": percentile,
                 "poster_path": data.get("poster_path"),
                 "overview": data.get("overview"),
                 "popularity": data.get("popularity"),
