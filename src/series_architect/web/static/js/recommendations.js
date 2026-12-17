@@ -194,6 +194,7 @@ function createCard(series, index) {
     const title = document.createElement('p');
     title.className = 'card-title';
     title.textContent = titleOf(series);
+    title.title = titleOf(series);
 
     const meta = document.createElement('p');
     meta.className = 'card-meta';
