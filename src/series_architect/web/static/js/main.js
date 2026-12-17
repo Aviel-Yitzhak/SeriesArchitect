@@ -37,6 +37,7 @@ const state = {
 document.addEventListener('DOMContentLoaded', function () {
     track('rate_viewed', { referrer: document.referrer || null });
     initializeFilters();
+    setupModal();
     loadInitialSeries();
     setupInfiniteScroll();
     updateProgress();
@@ -282,7 +283,14 @@ function createSeriesCard(series) {
     row.appendChild(voteButton('like', `Like ${series.title}`, () => rateSeries(series.tmdb_id, 1)));
     row.appendChild(voteButton('dislike', `Dislike ${series.title}`, () => rateSeries(series.tmdb_id, -1)));
 
-    card.append(posterElement(series.poster, series.title), title, row);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'poster-btn';
+    open.setAttribute('aria-label', `About ${series.title}`);
+    open.appendChild(posterElement(series.poster, series.title));
+    open.addEventListener('click', () => openDetails(series));
+
+    card.append(open, title, row);
     paintCard(card, state.ratings[series.tmdb_id]);
     return card;
 }
@@ -330,6 +338,7 @@ function rateSeries(tmdbId, rating) {
 
     const card = document.querySelector(`.series-card[data-tmdb-id="${tmdbId}"]`);
     if (card) paintCard(card, state.ratings[tmdbId]);
+    paintModalButtons(tmdbId);
 
     const likes = likesCount();
     track('series_rated', {
@@ -413,6 +422,111 @@ function goToRecommendations() {
             btn.disabled = false;
             btn.textContent = 'See recommendations';
         });
+}
+
+/* ---------- Details window ---------- */
+
+const detailsCache = {};
+let modalTmdbId = null;
+let lastFocus = null;
+
+function setupModal() {
+    const modal = document.getElementById('series-modal');
+    modal.querySelector('.modal-overlay').addEventListener('click', closeDetails);
+    modal.querySelector('.modal-close').addEventListener('click', closeDetails);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('active')) closeDetails();
+    });
+}
+
+function openDetails(series) {
+    track('series_details_opened', { tmdb_id: series.tmdb_id, page: 'rate' });
+    modalTmdbId = series.tmdb_id;
+    lastFocus = document.activeElement;
+
+    const img = document.getElementById('modal-poster-img');
+    img.src = series.poster || '';
+    img.alt = series.poster ? `Poster: ${series.title}` : '';
+    img.hidden = !series.poster;
+    document.getElementById('modal-title').textContent = series.title;
+    document.getElementById('modal-facts').replaceChildren();
+    document.getElementById('modal-overview').textContent = 'Loading…';
+
+    const actions = document.getElementById('modal-actions');
+    actions.replaceChildren(
+        modalVote('like', 'Liked it', () => rateSeries(series.tmdb_id, 1)),
+        modalVote('dislike', 'Not for me', () => rateSeries(series.tmdb_id, -1))
+    );
+    paintModalButtons(series.tmdb_id);
+
+    const modal = document.getElementById('series-modal');
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    modal.querySelector('.modal-close').focus();
+
+    const fill = (d) => { if (modalTmdbId === series.tmdb_id) fillDetails(d); };
+    if (detailsCache[series.tmdb_id]) {
+        fill(detailsCache[series.tmdb_id]);
+        return;
+    }
+    fetch(`/api/series/${series.tmdb_id}`)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.series) throw new Error(data.error || 'No details');
+            detailsCache[series.tmdb_id] = data.series;
+            fill(data.series);
+        })
+        .catch(() => {
+            if (modalTmdbId === series.tmdb_id) {
+                document.getElementById('modal-overview').textContent = 'Details are not available right now.';
+            }
+        });
+}
+
+function fillDetails(d) {
+    const rating = Number(d.vote_average);
+    const facts = [
+        rating > 0 ? `★ ${rating.toFixed(1)} TMDB` : null,
+        d.first_air_date ? d.first_air_date.substring(0, 4) : null,
+        [d.status, d.number_of_seasons ? `${d.number_of_seasons} seasons` : null].filter(Boolean).join(' · ') || null,
+        (d.genres || []).join(' · ') || null,
+        Array.isArray(d.origin_country) ? d.origin_country.join(', ') : d.origin_country
+    ].filter(Boolean);
+    document.getElementById('modal-facts').replaceChildren(...facts.map(f => {
+        const s = document.createElement('span');
+        s.className = 'fact';
+        s.textContent = f;
+        return s;
+    }));
+    document.getElementById('modal-overview').textContent = d.overview || 'No summary available yet.';
+}
+
+function modalVote(kind, text, onClick) {
+    const btn = voteButton(kind, text, onClick);
+    btn.classList.add('vote-pill');
+    btn.style.flex = '1';
+    btn.insertAdjacentHTML('beforeend', `<span>${text}</span>`);
+    return btn;
+}
+
+function paintModalButtons(tmdbId) {
+    if (tmdbId !== modalTmdbId) return;
+    const rating = state.ratings[tmdbId];
+    document.querySelectorAll('#modal-actions .vote').forEach(btn => {
+        const on = btn.classList.contains('like') ? rating === 1 : rating === -1;
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+
+function closeDetails() {
+    const modal = document.getElementById('series-modal');
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    modalTmdbId = null;
+    if (lastFocus) lastFocus.focus();
 }
 
 /* ---------- Infinite scroll ---------- */
