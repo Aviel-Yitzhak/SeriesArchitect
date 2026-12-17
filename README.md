@@ -5,7 +5,7 @@
 **[Try it live → series-recommender.onrender.com](https://series-recommender.onrender.com/)**
 <sub>Free hosting: the first load after a quiet spell can take up to a minute.</sub>
 
-![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
+![Landing page](docs/screenshots/landing.jpg)
 
 ---
 
@@ -19,11 +19,13 @@ People in Israel who watch series on more than one service, know what they like,
 
 ## How it works
 
-1. **Narrow it down (optional).** Filter by language (English, Hebrew, Spanish, Japanese), decade and genre.
-2. **Rate what you know.** Thumbs up or down on series you've watched. The bar at the bottom tracks your likes.
-3. **Get 14 picks.** Each card opens details, and each pick can be rated as a good or bad recommendation.
+1. **Narrow it down (optional).** Filter chips for language (English, Hebrew, Spanish, Japanese), decade and genre stay pinned while you scroll.
+2. **Rate what you know.** Thumbs up (green) or down (red) on series you've watched. A progress bar tracks your likes.
+3. **Get 14 picks.** The top pick gets a card of its own. Every pick shows how it ranks, opens details, and can be rated as a good or bad recommendation.
 
-![Recommendations: 14 picks, each with feedback buttons](docs/screenshots/recommendations.jpg)
+![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
+
+![Recommendations: a top pick and 13 more, each with feedback buttons](docs/screenshots/recommendations.jpg)
 
 Under the hood, every series in the catalog (currently 775) is compared to a profile built from your likes, on eight signals:
 
@@ -40,6 +42,8 @@ Under the hood, every series in the catalog (currently 775) is compared to a pro
 
 Series that are too similar to something you **disliked** (similarity of 0.7 or more) are removed, even if they score well otherwise.
 
+Each pick is labeled with its **match percentile**, for example "Top 1%", meaning it scored higher than 99% of the series it was compared with. Raw scores are averages of similarities and sit in a narrow band (about 0.28 to 0.37 in production), so showing them directly ("37% match") would undersell good picks and barely tell them apart.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -47,6 +51,8 @@ Series that are too similar to something you **disliked** (similarity of 0.7 or 
 | **Content-based, not collaborative filtering** | There is no user base to learn from yet. Content similarity works from the first visitor. | Less serendipity: it won't surface "people like you also loved..." surprises |
 | **Ask for ratings first, no sign-up** | Zero friction to try it, and there's no account data to protect | Ratings live in the session only; nothing is remembered between visits |
 | **A minimum number of likes before recommending** | Fewer likes produce a noisy profile and weak picks | Possible drop-off before users see any value. This is the first hypothesis I'm testing (below). |
+| **Show a percentile, not the raw score** | The raw score spans only 0.28 to 0.37, so it reads as weak and doesn't separate picks | "Top 1%" is relative: it says how a pick ranks, not how close it is in absolute terms |
+| **A landing page before rating** | Visitors arrived straight on a grid of posters with no explanation of what they were doing or why | One more step before value, measured in the funnel (`landing_viewed` → `rate_viewed`) |
 | **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
 | **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
 
@@ -77,7 +83,7 @@ Every 10 minutes an automated health check confirms that the site, the database 
 - **Streaming availability isn't displayed yet.** The details view shows "Check availability" even though the data exists in the database.
 - **Some series show "No rating yet"** where the TMDB score hasn't been loaded. The weekly catalog refresh fills it in.
 - **The like threshold differs between layers.** The interface asks for 10 likes; the engine needs 5 likes and 10 ratings in total.
-- **Plot summaries appear in Hebrew** in an otherwise English interface when a Hebrew summary exists.
+- **Plot summaries appear in Hebrew** in an otherwise English interface when a Hebrew summary exists (the ETL prefers Hebrew text, which also feeds the semantic embeddings). They are now shown right-to-left.
 - **Ratings are kept per session**, so there is no history between visits.
 
 ## How this was built
@@ -144,6 +150,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | Redesign: a landing page, a dark cinematic UI, filters pinned while scrolling, green and red ratings, a top-pick card, match percentiles and a mobile layout. |
 | 2026-12-16 | Added a health check, failure alerts, the weekly catalog refresh, browser analytics and feedback on recommendations. Fixed production deploys: the Render start command still pointed at the pre-refactor layout, so every deploy since 2026-12-02 had failed while the old version kept serving. |
 | 2026-12-02 | Restructured into a package (`src/series_architect`), with tests and CI |
 
