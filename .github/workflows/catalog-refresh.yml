@@ -5,7 +5,7 @@ name: Catalog refresh (TMDB)
 # Can also be started by hand from the Actions tab.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
-#   TMDB_TOKEN, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS
+#   TMDB_TOKEN, DB_HOST, DB_NAME, DB_USER, DB_PASS (DB_PORT optional, default 5432)
 # For Supabase use the *Session pooler* host/port (IPv4); the direct host is
 # IPv6-only and unreachable from GitHub runners.
 
@@ -36,7 +36,7 @@ jobs:
     env:
       TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
       DB_HOST: ${{ secrets.DB_HOST }}
-      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_PORT: ${{ secrets.DB_PORT || '5432' }}
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASS: ${{ secrets.DB_PASS }}
