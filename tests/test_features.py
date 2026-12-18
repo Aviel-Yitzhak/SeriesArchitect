@@ -92,3 +92,15 @@ def test_batch_skips_self():
     load(series(1), series(2))
     ids = [cid for cid, _ in features.calculate_similarities_batch(1, [1, 2])]
     assert ids == [2]
+
+
+def test_cache_expires_after_ttl(monkeypatch):
+    from series_architect.recommender import features
+
+    features.clear_cache()
+    features._SERIES_CACHE[1] = {"tmdb_id": 1}
+    monkeypatch.setattr(
+        features, "_cache_loaded_at", features.time.monotonic() - features.CACHE_TTL_SECONDS - 1
+    )
+    features._expire_cache_if_stale()
+    assert features._SERIES_CACHE == {}
