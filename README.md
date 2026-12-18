@@ -84,7 +84,7 @@ Every 10 minutes an automated health check confirms that the site, the database 
 - **Streaming availability isn't displayed yet.** The details view shows "Check availability" even though the data exists in the database.
 - **Some series show "No rating yet"** where the TMDB score hasn't been loaded. The weekly catalog refresh fills it in.
 - **The like threshold differs between layers.** The interface asks for 10 likes; the engine needs 5 likes and 10 ratings in total.
-- **Plot summaries appear in Hebrew** in an otherwise English interface when a Hebrew summary exists (the ETL prefers Hebrew text, which also feeds the semantic embeddings). They are now shown right-to-left.
+- **Plot summaries were stored in Hebrew** for most series. The ETL now prefers English (Hebrew only as a fallback); existing rows switch on the next catalog refresh.
 - **Ratings are kept per session**, so there is no history between visits.
 
 ## How this was built

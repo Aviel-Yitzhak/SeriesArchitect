@@ -39,7 +39,7 @@ src/series_architect/
 ├── config.py            # pydantic settings from env (.env locally)
 ├── db.py                # psycopg2 helpers: fetch_all, ...
 ├── etl/                 # TMDB ingestion
-│   ├── tmdb.py          # fetch + upsert one series (prefers Hebrew overview!)
+│   ├── tmdb.py          # fetch + upsert one series (English overview, Hebrew fallback)
 │   ├── catalog.py       # CLI: series-catalog expand <lang> --pages N | repair
 │   └── embeddings.py    # recompute all embeddings (sentence-transformers, ~470MB)
 ├── recommender/
@@ -91,7 +91,7 @@ If you rename an event, update the dashboard too.
 ## Known data and algorithm issues (this phase's backlog)
 
 1. **Scores are compressed (0.28–0.37) and nearly flat across the top 15.** Averaging similarity over all likes washes out the signal when likes are diverse. Ideas to evaluate: max or top-k similarity instead of the mean, clustering likes into taste groups, re-weighting features, popularity calibration.
-2. **The Hebrew overview feeds the embeddings.** `tmdb.py` prefers `data_he.overview`. The UI shows Hebrew summaries in an English interface, and the embedding model quality on Hebrew is unverified. Storing both `overview_en` and `overview_he` is likely needed. This is an owner decision, so check with him first.
+2. **Overview language (decided 2026-12-18: English).** `tmdb.py` now prefers the English overview, with Hebrew as a fallback. Rows switch to English on `series-catalog repair`, and the embeddings must be recomputed afterwards. This changes the embedding input, so compare recommendations before and after.
 3. **Some series have no `vote_average`.** They were loaded before that field existed. `series-catalog repair` fixes it (needs DB access).
 4. **The like threshold differs between layers.** The UI needs 10 likes; the engine needs 5 likes and 10 ratings in total.
 5. **Catalog balance:** check how many series each language has and how many lack embeddings, keywords or posters.

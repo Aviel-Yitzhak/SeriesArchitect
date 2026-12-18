@@ -74,7 +74,7 @@ def fetch_raw_data(tmdb_id):
         # 1. Fetch basic info in Hebrew
         data_he = tmdb_get(f"/tv/{tmdb_id}", language="he-IL")
 
-        # 2. Fetch basic info in English (fallback for titles/overview)
+        # 2. Fetch basic info in English (titles, overview, poster)
         data_en = tmdb_get(f"/tv/{tmdb_id}", language="en-US")
 
         # 3. Fetch Keywords
@@ -122,7 +122,9 @@ def fetch_raw_data(tmdb_id):
             "tmdb_id": tmdb_id,
             "title_he": data_he.get("name"),
             "title_en": data_en.get("name"),
-            "overview": data_he.get("overview") or data_en.get("overview"),
+            # English first: the interface is in English and the summary also
+            # feeds the semantic embeddings. Hebrew only when English is missing.
+            "overview": data_en.get("overview") or data_he.get("overview"),
             "popularity": data_he.get("popularity"),
             "poster_path": data_en.get("poster_path") or data_he.get("poster_path"),
             "vote_average": data_en.get("vote_average"),
