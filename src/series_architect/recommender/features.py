@@ -6,6 +6,7 @@ These vectors are used to calculate cosine similarity between series.
 """
 
 import logging
+import time
 from math import log10
 
 import numpy as np
@@ -28,13 +29,24 @@ _SERIES_CACHE = {}
 _GENRES_CACHE = {}
 _KEYWORDS_CACHE = {}
 
+# The catalog is refreshed weekly from TMDB. Without an expiry a long-running
+# server would keep serving the data it loaded at startup.
+CACHE_TTL_SECONDS = 6 * 60 * 60
+_cache_loaded_at = time.monotonic()
+
 
 def clear_cache():
     """Clear all caches (useful for testing)."""
-    global _SERIES_CACHE, _GENRES_CACHE, _KEYWORDS_CACHE
+    global _SERIES_CACHE, _GENRES_CACHE, _KEYWORDS_CACHE, _cache_loaded_at
     _SERIES_CACHE = {}
     _GENRES_CACHE = {}
     _KEYWORDS_CACHE = {}
+    _cache_loaded_at = time.monotonic()
+
+
+def _expire_cache_if_stale():
+    if time.monotonic() - _cache_loaded_at > CACHE_TTL_SECONDS:
+        clear_cache()
 
 
 def preload_series_data(tmdb_ids):
@@ -43,6 +55,7 @@ def preload_series_data(tmdb_ids):
     filling the caches so individual lookups become instant (no DB round-trip).
     Dramatically reduces network round-trips when the DB is remote.
     """
+    _expire_cache_if_stale()
     ids_to_fetch = list(set(tmdb_ids) - set(_SERIES_CACHE.keys()))
     if not ids_to_fetch:
         return
