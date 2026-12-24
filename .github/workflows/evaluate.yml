@@ -5,13 +5,11 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
-  push:
-    branches: [feat/eval-and-topk]  # TEMP: lets the PR run it before merge
   workflow_dispatch:
     inputs:
       variants:
-        description: "Comma-separated scoring variants (mean, max, top2, top3...)"
-        default: "mean,top2,top3,max"
+        description: "Variants: aggregation[@weights], e.g. mean@v1 (old), blend50 (current), top3@kw35, taste:blend50:0.55"
+        default: "mean@v1,blend50"
 
 jobs:
   evaluate:
@@ -33,7 +31,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean,blend50@kw35,blend50@kw45,blend50@kw40g25,blend50@kw35nopop,top3@kw35,blend70@kw35' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean@v1,blend50' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

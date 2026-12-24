@@ -136,6 +136,9 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
 
 # Alternative feature weights to try (each sums to 1.0)
 WEIGHT_PRESETS = {
+    # The weights before tuning, kept as the baseline: run "mean@v1,blend50"
+    "v1": {"embedding": 0.30, "genres": 0.20, "keywords": 0.20, "year_proximity": 0.10,
+           "origin_country": 0.08, "popularity": 0.06, "content_rating": 0.03, "number_of_seasons": 0.03},
     "emb50": {
         "embedding": 0.50,
         "genres": 0.15,
@@ -281,7 +284,7 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="mean,top3")
+    parser.add_argument("--variants", default="mean@v1,blend50")
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
