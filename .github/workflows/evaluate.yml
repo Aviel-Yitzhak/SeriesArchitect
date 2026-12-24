@@ -5,13 +5,11 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
-  push:
-    branches: [feat/genre-taxonomy]
   workflow_dispatch:
     inputs:
       variants:
-        description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@sub10"
-        default: "blend50~sfsplit,blend50,blend50@sub10"
+        description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@v2~sfsplit (before sub-genres), blend50~hybrid (current)"
+        default: "blend50@v2~sfsplit,blend50~hybrid"
 
 jobs:
   evaluate:
@@ -33,7 +31,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean@v1~tmdb,blend50~sfsplit,blend50@sub05~hybrid,blend50@sub10~hybrid,blend50@sub15~hybrid,blend50@sub20~hybrid,blend50@sub10,blend50@g25s10~hybrid' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50@v2~sfsplit,blend50~hybrid' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

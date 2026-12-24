@@ -1,7 +1,8 @@
 name: Catalog refresh (TMDB)
 
 # Weekly: re-fetch every stored series from TMDB, pull in newly popular series
-# for each UI language, and recompute semantic embeddings.
+# for each UI language, recompute semantic embeddings, then genres and
+# sub-genres (etl/genres.py).
 # Can also be started by hand from the Actions tab.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
@@ -82,3 +83,9 @@ jobs:
       - name: Recompute embeddings
         if: ${{ github.event_name == 'schedule' || inputs.embeddings }}
         run: python -m series_architect.etl.embeddings
+
+      - name: Genres and sub-genres (IMDb + taxonomy)
+        run: |
+          curl -sSfL -o title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+          python -m series_architect.etl.genres --imdb-basics title.basics.tsv.gz | tee genres.log
+          sed -n '/=== GENRES REPORT ===/,/=== END GENRES REPORT ===/p' genres.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"

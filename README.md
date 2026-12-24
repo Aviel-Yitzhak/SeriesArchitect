@@ -27,12 +27,13 @@ People in Israel who watch series on more than one service, know what they like,
 
 ![Recommendations: a top pick and 14 more](docs/screenshots/recommendations.jpg)
 
-Under the hood, every series in the catalog (currently 790) is compared with each series you liked, on eight signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
+Under the hood, every series in the catalog (currently 794) is compared with each series you liked, on nine signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
 
 | Signal | Weight | Why it's there |
 | --- | --- | --- |
-| Keywords | 45% | Specific themes (heist, small town, anti-hero) |
-| Genres | 20% | The baseline signal |
+| Keywords | 40% | Specific themes (heist, small town, anti-hero) |
+| Genres | 15% | The baseline signal (TMDB, with Sci-Fi and Fantasy split) |
+| Sub-genres | 10% | 46 IMDb-style sub-genres such as Space Sci-Fi, Legal Drama or Telenovela (see below) |
 | Semantic similarity of the plot and themes | 15% | Catches tone and premise that genre tags miss |
 | Release year | 8% | Production style changes over the decades |
 | Country of origin | 6% | Language and storytelling traditions |
@@ -78,6 +79,25 @@ Changes to the algorithm are measured offline before they ship (`python -m serie
 
 Purity uses the same keyword labels that the fix adds, so it is partly self-confirming; the recall column, whose ground truth is independent, is the check that nothing got worse. Supernatural had only 8 single-sub-genre series, too few for test profiles.
 
+**Third round: a genre taxonomy (2026-12-24).** TMDB has 16 TV genres, too few to tell a legal drama from a medical one, and 155 of the 292 Hebrew series have no keywords at all, so the strongest signal is missing for them. Two layers, modelled on IMDb, were added (`recommender/taxonomy.py`, `etl/genres.py`):
+
+1. **Main genres** in IMDb's 25 names (Sci-Fi and Fantasy separate, Horror, Thriller, Romance, Sport...), from IMDb's non-commercial dataset (736 of 794 series matched) plus TMDB's genres mapped onto them. IMDb's dataset keeps only three genres per title, often the first three alphabetically, which is why TMDB fills in.
+2. **46 sub-genres** in the spirit of IMDb's "interests", which IMDb does not publish. They come from TMDB keywords (at most 3 per series). For series without matching keywords, the overview embedding is compared with a one-line description of each sub-genre, within the series' main genres. Before using it, its accuracy was measured on series whose keywords give the answer: 61% correct at the chosen threshold, against 16% for a random pick among the allowed sub-genres. It labels 60% of the series that keywords miss. 661 of 794 series now have a sub-genre, and 187 of 292 Hebrew series (74 from keywords alone).
+
+| Variant (top 15) | Recall | Mixed-taste recall | Hit | nDCG | Sub-genre purity |
+| --- | --- | --- | --- | --- | --- |
+| Before (TMDB genres, Sci-Fi split) | 35.9% | 27.4% | 90.5% | 0.258 | 34.2% |
+| IMDb-style main genres + sub-genres at 10% | 29.8% | 22.3% | 87.6% | 0.228 | 59.4% |
+| **TMDB genres + sub-genres at 10% (shipped)** | 35.5% | 28.2% | 92.7% | 0.260 | 58.2% |
+| TMDB genres + sub-genres at 20% | 34.1% | 26.7% | 92.7% | 0.248 | 69.4% |
+
+Purity here uses 128 profiles over 32 sub-genres (9 likes that share one sub-genre each).
+
+What this showed:
+- Putting IMDb's main genres in the genre signal **cut recall by about 16%**. Two likely reasons: the combined lists are broad (many shows become Action, Adventure, Drama), and the ground truth comes from TMDB, so TMDB's own genres line up with it better. The engine therefore keeps TMDB genres, and the site *shows* the IMDb-style genres, where they are clearer to people.
+- The sub-genre signal at 10% keeps recall within about 1% of before. Hit rate and mixed-taste recall rise slightly, and sub-genre purity goes from 34% to 58%. A heavier weight buys more purity with a real loss of recall.
+- Purity is measured with the same labels the signal uses, so it overstates the gain. Recall is the independent check.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -88,6 +108,7 @@ Purity uses the same keyword labels that the fix adds, so it is partly self-conf
 | **No match score on picks** | The raw score spans only 0.28 to 0.37, and a percentile showed "Top 1%" on nearly every card | Users can't tell how strong a pick is; the order carries that |
 | **No like/dislike on picks (for now)** | Keeps the picks screen clean and on one screen | No direct quality signal: opening a pick's details is used as a proxy until a lighter feedback mechanism is designed |
 | **A landing page before rating** | Visitors arrived straight on a grid of posters with no explanation of what they were doing or why | One more step before value, measured in the funnel (`landing_viewed` → `rate_viewed`) |
+| **Show IMDb-style genres, score on TMDB genres** | Users read "Crime · Drama" and "Legal Drama" more easily than TMDB's merged labels. In scoring, IMDb's genres lowered recall by about 16% | Two genre systems to keep in sync (the weekly refresh rebuilds both) |
 | **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
 | **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
 
@@ -185,6 +206,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | Genres: IMDb main genres and 46 sub-genres (keywords, with an embedding fallback) shown on the site and filterable; sub-genres added to scoring at 10%. Recall about the same, sub-genre purity 34% → 58%. |
 | 2026-12-24 | Algorithm: "Sci-Fi & Fantasy" split into four keyword-based sub-genres; sub-genre purity 47% → 82%. Read-only catalog audit workflow. |
 | 2026-12-24 | Algorithm: offline evaluation added; scoring blends average and top-3 similarity; keywords weighted up, embeddings down. Recall@15 +19%. |
 | 2026-12-18 | Catalog refresh with English overviews; 790 series. |
@@ -202,6 +224,8 @@ Copyright © 2026 Aviel Yitzhak. All rights reserved. This is proprietary softwa
 ## Attribution
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Data and posters are provided by [The Movie Database (TMDB)](https://www.themoviedb.org/).
+
+Genre information courtesy of IMDb (https://www.imdb.com). Used with permission, under IMDb's [non-commercial datasets license](https://developer.imdb.com/non-commercial-datasets/), for personal and non-commercial use.
 
 ## Contact
 

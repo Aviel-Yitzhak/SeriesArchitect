@@ -85,6 +85,7 @@ def test_weighted_similarity_of_identical_series():
         genres={1: {18}, 2: {18}},
         keywords={1: {5}, 2: {5}},
     )
+    features._TAGS_CACHE.update({1: ({"Drama"}, {"sitcom"}), 2: ({"Drama"}, {"sitcom"})})
     assert features.calculate_weighted_similarity(1, 2) == pytest.approx(1.0)
 
 

@@ -176,6 +176,8 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
 _REST = {"year_proximity": 0.08, "origin_country": 0.06, "popularity": 0.03}
 _SMALL = {"content_rating": 0.015, "number_of_seasons": 0.015}
 WEIGHT_PRESETS = {
+    # Production weights before the sub-genre feature (2026-12-24, first round)
+    "v2": {"genres": 0.20, "subgenres": 0.0, "keywords": 0.45, "embedding": 0.15, **_REST, **_SMALL},
     "sub05": {"genres": 0.20, "subgenres": 0.05, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     "sub10": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     "sub15": {"genres": 0.15, "subgenres": 0.15, "keywords": 0.35, "embedding": 0.15, **_REST, **_SMALL},
@@ -360,7 +362,7 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="blend50~sfsplit,blend50,blend50@sub10")
+    parser.add_argument("--variants", default="blend50@v2~sfsplit,blend50~hybrid")
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
