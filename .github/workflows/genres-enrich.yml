@@ -1,0 +1,40 @@
+name: Genre enrichment
+
+# Adds IMDb main genres and sub-genres to every series (etl/genres.py) and
+# writes them to series_tags. IMDb data: https://datasets.imdbws.com,
+# personal and non-commercial use. Run after a catalog refresh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only, do not write series_tags"
+        type: boolean
+        default: false
+  push:
+    branches: [feat/genre-taxonomy]
+
+jobs:
+  enrich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT || '5432' }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASS: ${{ secrets.DB_PASS }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[embeddings]"
+      - name: Download IMDb title.basics
+        run: curl -sSfL -o title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+      - name: Enrich
+        run: |
+          python -m series_architect.etl.genres --imdb-basics title.basics.tsv.gz ${{ inputs.dry_run && '--dry-run' || '' }} | tee genres.log
+          sed -n '/=== GENRES REPORT ===/,/=== END GENRES REPORT ===/p' genres.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
