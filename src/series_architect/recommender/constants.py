@@ -97,3 +97,10 @@ LANGUAGE_NAMES = {
     "es": "Spanish",
     "ja": "Japanese",
 }
+
+
+# How a candidate's similarities to each liked series become one score.
+#   "mean": average over every like (original behaviour)
+#   "top3": average of the 3 most similar likes, so a candidate that closely
+#           matches part of a varied taste is not diluted by the rest
+SCORE_AGGREGATION = "mean"

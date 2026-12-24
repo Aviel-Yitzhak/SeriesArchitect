@@ -13,6 +13,7 @@ from series_architect.recommender.constants import (
     MIN_TOTAL_RATINGS,
     RATING_DISLIKE,
     RATING_LIKE,
+    SCORE_AGGREGATION,
 )
 from series_architect.recommender.features import (
     calculate_similarities_batch,
@@ -154,13 +155,36 @@ def get_exclusion_list(disliked_ids, candidate_ids, threshold=None):
 # =====================================
 
 
-def calculate_recommendation_scores(user_profile, candidate_ids, weights=None):
+def aggregate_similarities(similarities, method=None):
+    """
+    Combine a candidate's similarities to each liked series into one score.
+
+    ``mean`` averages all of them. ``topK`` (e.g. ``top3``) averages only the K
+    highest, so liking very different shows does not water down a candidate
+    that is a close match for some of them.
+    """
+    if not similarities:
+        return 0.0
+    method = method or SCORE_AGGREGATION
+    if method == "mean":
+        return sum(similarities) / len(similarities)
+    if method == "max":
+        return max(similarities)
+    if method.startswith("top"):
+        k = max(1, int(method[3:]))
+        best = sorted(similarities, reverse=True)[:k]
+        return sum(best) / len(best)
+    raise ValueError(f"Unknown score aggregation: {method}")
+
+
+def calculate_recommendation_scores(user_profile, candidate_ids, weights=None, aggregation=None):
     """
     Calculate recommendation scores for candidates based on user profile.
 
     Strategy:
-    1. For each candidate, calculate average similarity to all liked series
-    2. Anchors are included twice in the average (giving them more weight)
+    1. For each candidate, calculate similarity to every liked series
+       (anchors are included twice, giving them more weight)
+    2. Combine those similarities with ``aggregate_similarities``
     3. Sort by score descending
 
     Args:
@@ -190,9 +214,7 @@ def calculate_recommendation_scores(user_profile, candidate_ids, weights=None):
             sim = calculate_weighted_similarity(candidate_id, liked_id, weights)
             similarities.append(sim)
 
-        # Average similarity
-        avg_score = sum(similarities) / len(similarities)
-        scores.append((candidate_id, avg_score))
+        scores.append((candidate_id, aggregate_similarities(similarities, aggregation)))
 
     # Sort by score descending
     scores.sort(key=lambda x: x[1], reverse=True)

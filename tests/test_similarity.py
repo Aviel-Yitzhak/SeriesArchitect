@@ -73,3 +73,14 @@ def test_match_percentile_ranks_against_all_compared():
 def test_match_percentile_caps_at_99():
     scores = [(i, i / 1000) for i in range(1000)]
     assert similarity.match_percentile(scores, 0.999) == 99
+
+
+def test_aggregate_similarities_methods():
+    sims = [0.9, 0.2, 0.1, 0.4]
+    assert similarity.aggregate_similarities(sims, "mean") == pytest.approx(0.4)
+    assert similarity.aggregate_similarities(sims, "max") == 0.9
+    assert similarity.aggregate_similarities(sims, "top2") == pytest.approx(0.65)
+    assert similarity.aggregate_similarities(sims, "top3") == pytest.approx(0.5)
+    assert similarity.aggregate_similarities([], "top3") == 0.0
+    with pytest.raises(ValueError):
+        similarity.aggregate_similarities(sims, "median")
