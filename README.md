@@ -41,6 +41,13 @@ Under the hood, every series in the catalog (currently 794) is compared with eac
 | Age rating | 1.5% | A family show is a poor match for a violent one |
 | Number of seasons | 1.5% | Commitment level |
 
+Two small adjustments are then applied to the score (`recommender/quality.py`):
+
+- **Quality boost, up to +15%.** It is based on a vote-weighted IMDb rating and on awards from Wikidata (Emmys, Golden Globes, BAFTAs, the Israeli TV Academy and others): wins count fully, nominations count a quarter.
+- **Low-binge penalty, -15%.** It applies to talk shows, news, kids' shows, reality and game shows. They stay in the catalog, just lower down.
+
+Similarity still decides; the adjustment reorders shows that are already close matches. The rating page uses the same idea, so it no longer opens with late-night talk shows.
+
 Series that are too similar to something you **disliked** (similarity of 0.7 or more) are removed, even if they score well otherwise.
 
 Picks are shown in rank order with no score on them. Raw scores are averages of similarities and sit in a narrow band (about 0.28 to 0.37 in production). A percentile label ("Top 1%") was tried, but almost every pick read 1% or 2%, so it told users nothing. The engine still returns `match_percentile` for analysis.
@@ -98,6 +105,21 @@ What this showed:
 - The sub-genre signal at 10% keeps recall within about 1% of before. Hit rate and mixed-taste recall rise slightly, and sub-genre purity goes from 34% to 58%. A heavier weight buys more purity with a real loss of recall.
 - Purity is measured with the same labels the signal uses, so it overstates the gain. Recall is the independent check.
 
+**Fourth round: quality and binge-ability (2026-12-24).** Two problems: award-winning, highly rated shows had no advantage over weak ones that were just as similar, and the rating page opened with *Watch What Happens Live*, *The Tonight Show*, *Doraemon* and *The Daily Show*, which are popular but are not shows people binge.
+- **Quality data:** IMDb ratings from IMDb's non-commercial dataset matched 727 series. Wikidata had award statements for 149 series, only 9 of them Hebrew.
+- **Quality score:** half a vote-weighted IMDb rating and half awards. It reaches 1.0 for *Game of Thrones*, *Breaking Bad*, *The Sopranos* and *Chernobyl*.
+- **Low binge:** 148 series are marked low-binge.
+
+| Prior (boost / penalty) | Recall | Hit | Award winners in top 15 | Low-binge in top 15 | Mean quality |
+| --- | --- | --- | --- | --- | --- |
+| None | 33.9% | 92.6% | 24.2% | 14.5% | 0.32 |
+| 10% / 15% | 32.8% | 94.1% | 31.6% | 10.3% | 0.37 |
+| **15% / 15% (shipped)** | 33.2% | 94.1% | 34.9% | 10.0% | 0.39 |
+| 10% / 30% | 32.6% | 93.4% | 32.2% | 5.0% | 0.38 |
+| 30% / 30% | 31.1% | 91.2% | 43.8% | 4.1% | 0.46 |
+
+The shipped setting lifts award winners in the top 15 by about 44% and cuts low-binge shows by about a third. The cost is 2% of recall (TMDB's co-watching data also links talk shows to other talk shows), and the hit rate rises. A heavier penalty is an easy switch (`LOW_BINGE_PENALTY`) if interviews show people still see too many of these. Awards favor English series: Wikidata has awards for only 9 of the 292 Hebrew series.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -109,6 +131,7 @@ What this showed:
 | **No like/dislike on picks (for now)** | Keeps the picks screen clean and on one screen | No direct quality signal: opening a pick's details is used as a proxy until a lighter feedback mechanism is designed |
 | **A landing page before rating** | Visitors arrived straight on a grid of posters with no explanation of what they were doing or why | One more step before value, measured in the funnel (`landing_viewed` → `rate_viewed`) |
 | **Show IMDb-style genres, score on TMDB genres** | Users read "Crime · Drama" and "Legal Drama" more easily than TMDB's merged labels. In scoring, IMDb's genres lowered recall by about 16% | Two genre systems to keep in sync (the weekly refresh rebuilds both) |
+| **Quality and binge-ability nudge the ranking, never filter** | Acclaimed, binge-able shows are what most visitors are looking for | Lesser-known and Hebrew shows have fewer awards on record, so they gain less from the boost |
 | **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
 | **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
 
@@ -206,6 +229,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | Ranking: quality boost (IMDb rating + Wikidata awards, up to +15%) and low-binge penalty (talk, news, kids, reality; -15%) on picks and the rating page. Landing shows six all-time great series. |
 | 2026-12-24 | Genres: IMDb main genres and 46 sub-genres (keywords, with an embedding fallback) shown on the site and filterable; sub-genres added to scoring at 10%. Recall about the same, sub-genre purity 34% → 58%. |
 | 2026-12-24 | Algorithm: "Sci-Fi & Fantasy" split into four keyword-based sub-genres; sub-genre purity 47% → 82%. Read-only catalog audit workflow. |
 | 2026-12-24 | Algorithm: offline evaluation added; scoring blends average and top-3 similarity; keywords weighted up, embeddings down. Recall@15 +19%. |
@@ -225,7 +249,7 @@ Copyright © 2026 Aviel Yitzhak. All rights reserved. This is proprietary softwa
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Data and posters are provided by [The Movie Database (TMDB)](https://www.themoviedb.org/).
 
-Genre information courtesy of IMDb (https://www.imdb.com). Used with permission, under IMDb's [non-commercial datasets license](https://developer.imdb.com/non-commercial-datasets/), for personal and non-commercial use.
+Award data from [Wikidata](https://www.wikidata.org/) (CC0). Genre and rating information courtesy of IMDb (https://www.imdb.com). Used with permission, under IMDb's [non-commercial datasets license](https://developer.imdb.com/non-commercial-datasets/), for personal and non-commercial use.
 
 ## Contact
 

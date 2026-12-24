@@ -128,5 +128,5 @@ USE_TAXONOMY_SUBGENRES = True
 #   score * (1 + QUALITY_BOOST * quality_score) * (1 - LOW_BINGE_PENALTY if low_binge)
 # quality_score in [0, 1] blends a vote-weighted IMDb rating and awards
 # (etl/quality.py). Small on purpose: similarity decides, quality breaks ties.
-QUALITY_BOOST = 0.10
+QUALITY_BOOST = 0.15
 LOW_BINGE_PENALTY = 0.15
