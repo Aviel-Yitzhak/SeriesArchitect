@@ -134,14 +134,50 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
 # ---------------------------------------------------------------- scoring
 
 
+# Alternative feature weights to try (each sums to 1.0)
+WEIGHT_PRESETS = {
+    "emb50": {
+        "embedding": 0.50,
+        "genres": 0.15,
+        "keywords": 0.15,
+        "year_proximity": 0.08,
+        "origin_country": 0.05,
+        "popularity": 0.04,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "kw35": {
+        "embedding": 0.25,
+        "genres": 0.20,
+        "keywords": 0.35,
+        "year_proximity": 0.08,
+        "origin_country": 0.06,
+        "popularity": 0.03,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "content": {
+        "embedding": 0.35,
+        "genres": 0.25,
+        "keywords": 0.25,
+        "year_proximity": 0.05,
+        "origin_country": 0.05,
+        "popularity": 0.0,
+        "content_rating": 0.025,
+        "number_of_seasons": 0.025,
+    },
+}
+
+
 class SimilarityCache:
-    def __init__(self):
+    def __init__(self, weights=None):
+        self.weights = weights
         self._cache: dict[tuple[int, int], float] = {}
 
     def __call__(self, a: int, b: int) -> float:
         key = (a, b) if a < b else (b, a)
         if key not in self._cache:
-            self._cache[key] = calculate_weighted_similarity(a, b)
+            self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 
 
@@ -231,12 +267,18 @@ def main():
         len(groups),
     )
 
-    sim = SimilarityCache()
+    sims = {None: SimilarityCache()}
     results = []
-    for method in args.variants.split(","):
+    for variant in args.variants.split(","):
+        variant = variant.strip()
+        method, _, preset = variant.partition("@")  # e.g. blend50@emb50
+        if preset not in sims:
+            sims[preset] = SimilarityCache(WEIGHT_PRESETS[preset])
         started = time.time()
-        results.append(evaluate(profiles, catalog, sim, method.strip()))
-        logger.info("%s done in %.0fs", method, time.time() - started)
+        res = evaluate(profiles, catalog, sims[preset or None] if preset else sims[None], method)
+        res["variant"] = variant
+        results.append(res)
+        logger.info("%s done in %.0fs", variant, time.time() - started)
 
     table = to_markdown(results)
     print("\n=== EVAL RESULTS ===\n" + table + "\n=== END EVAL RESULTS ===")
