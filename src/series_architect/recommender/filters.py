@@ -22,7 +22,8 @@ def build_filter_query(filters: dict[str, Any]) -> tuple[str, list[Any]]:
         languages: ['en', 'ko']
         status:    ['Running', 'Ended']
         decades:   [2000, 2010]   (a series matches if it aired during the decade)
-        genres:    [18, 80]       (genre ids)
+        genres:    [18, 80]       (TMDB genre ids)
+        genre_names: ['Crime', 'Sci-Fi']  (taxonomy main genres, series_tags)
 
     Values within one filter are OR-ed; different filters are AND-ed.
     """
@@ -56,6 +57,13 @@ def build_filter_query(filters: dict[str, Any]) -> tuple[str, list[Any]]:
         query_parts.append("JOIN series_genres sg ON s.tmdb_id = sg.tmdb_id")
         where.append(f"sg.genre_id IN ({_placeholders(filters['genres'])})")
         params.extend(filters["genres"])
+
+    if filters.get("genre_names"):
+        where.append(
+            "EXISTS (SELECT 1 FROM series_tags t WHERE t.tmdb_id = s.tmdb_id AND t.kind = 'genre' "
+            f"AND t.tag IN ({_placeholders(filters['genre_names'])}))"
+        )
+        params.extend(filters["genre_names"])
 
     if where:
         query_parts.append("WHERE " + " AND ".join(where))

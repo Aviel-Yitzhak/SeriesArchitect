@@ -70,7 +70,7 @@ def how_it_works():
 
 @bp.route("/rate")
 def index():
-    return render_template("index.html", genres=list(GENRE_CATEGORIES.keys()))
+    return render_template("index.html", genres=service.available_genres() or list(GENRE_CATEGORIES.keys()))
 
 
 @bp.route("/screen-3")
@@ -176,11 +176,18 @@ def parse_filters(data: dict[str, Any]) -> dict[str, Any]:
     if languages:
         filters["languages"] = languages
 
-    genre_ids: list[int] = []
-    for name in data.get("genres") or []:
-        genre_ids.extend(GENRE_CATEGORIES.get(name, []))
-    if genre_ids:
-        filters["genres"] = genre_ids
+    names = [g for g in data.get("genres") or [] if isinstance(g, str)]
+    taxonomy = set(service.available_genres() or ())
+    if taxonomy:
+        genre_names = [g for g in names if g in taxonomy]
+        if genre_names:
+            filters["genre_names"] = genre_names
+    else:
+        genre_ids: list[int] = []
+        for name in names:
+            genre_ids.extend(GENRE_CATEGORIES.get(name, []))
+        if genre_ids:
+            filters["genres"] = genre_ids
 
     decades = [d for d in data.get("decades") or [] if isinstance(d, int)]
     if decades:

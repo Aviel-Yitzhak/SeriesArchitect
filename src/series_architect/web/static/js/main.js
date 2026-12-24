@@ -491,6 +491,7 @@ function fillDetails(d) {
         d.first_air_date ? d.first_air_date.substring(0, 4) : null,
         [d.status, d.number_of_seasons ? `${d.number_of_seasons} seasons` : null].filter(Boolean).join(' · ') || null,
         (d.genres || []).join(' · ') || null,
+        (d.subgenres || []).join(' · ') || null,
         Array.isArray(d.origin_country) ? d.origin_country.join(', ') : d.origin_country
     ].filter(Boolean);
     document.getElementById('modal-facts').replaceChildren(...facts.map(f => {

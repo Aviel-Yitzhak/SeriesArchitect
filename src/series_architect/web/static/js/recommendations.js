@@ -25,8 +25,10 @@ function yearOf(series) {
     return series.first_air_date ? series.first_air_date.substring(0, 4) : null;
 }
 
+// One sub-genre (the most specific label) and one main genre, then the year.
 function metaLine(series) {
-    return [(series.genres || []).slice(0, 2).join(' · '), yearOf(series)].filter(Boolean).join(' · ');
+    const labels = [...(series.subgenres || []).slice(0, 1), ...(series.genres || [])].slice(0, 2);
+    return [labels.join(' · '), yearOf(series)].filter(Boolean).join(' · ');
 }
 
 function poster(series) {
@@ -201,6 +203,7 @@ function openModal(series) {
         yearOf(series),
         [series.status, series.number_of_seasons ? `${series.number_of_seasons} seasons` : null].filter(Boolean).join(' · ') || null,
         (series.genres || []).join(' · ') || null,
+        (series.subgenres || []).join(' · ') || null,
         Array.isArray(series.origin_country) ? series.origin_country.join(', ') : series.origin_country
     ].filter(Boolean);
     document.getElementById('modal-facts').replaceChildren(...facts.map(f => {

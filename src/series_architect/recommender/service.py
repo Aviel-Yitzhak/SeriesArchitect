@@ -6,6 +6,7 @@ The web layer calls ``get_recommendations()`` from here.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from series_architect import db
@@ -13,6 +14,7 @@ from series_architect.recommender.constants import TOP_N_DEFAULT
 from series_architect.recommender.features import get_series_data, preload_series_data
 from series_architect.recommender.filters import apply_filters
 from series_architect.recommender.similarity import get_recommendations as calc_recommendations
+from series_architect.recommender.taxonomy import SUBGENRE_BY_SLUG, SUBGENRES
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +74,8 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
         return []
 
     ids = [row[0] for row in scored_results]
-    genres = get_genre_names(ids)
+    tags = get_tags(ids)
+    genres = get_genre_names(ids, tags)
     titles_he = get_hebrew_titles(ids)
 
     recommendations = []
@@ -101,12 +104,67 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
                 "number_of_episodes": data.get("number_of_episodes"),
                 "content_rating": data.get("content_rating"),
                 "genres": genres.get(tmdb_id, []),
+                "subgenres": tags.get(tmdb_id, ([], []))[1],
             }
         )
     return recommendations
 
 
-def get_genre_names(tmdb_ids: list[int]) -> dict[int, list[str]]:
+def get_genre_names(tmdb_ids: list[int], tags=None) -> dict[int, list[str]]:
+    """Main genres (taxonomy) per series, TMDB genre names for untagged series."""
+    tags = get_tags(tmdb_ids) if tags is None else tags
+    result = {tid: genres for tid, (genres, _) in tags.items() if genres}
+    missing = [tid for tid in tmdb_ids if tid not in result]
+    if missing:
+        result.update(_tmdb_genre_names(missing))
+    return result
+
+
+def get_tags(tmdb_ids: list[int]) -> dict[int, tuple[list[str], list[str]]]:
+    """Main genres and sub-genre display names per series, from series_tags."""
+    try:
+        rows = db.fetch_all(
+            "SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
+        )
+    except Exception:  # table not created yet
+        return {}
+    result: dict[int, tuple[list[str], list[str]]] = {}
+    # Keyword sub-genres before embedding ones; names in taxonomy order.
+    order = {s.slug: i for i, s in enumerate(SUBGENRES)}
+    rows = sorted(rows, key=lambda r: (r[2], r[3] != "keywords", order.get(r[1], 0), r[1]))
+    for tid, tag, kind, _ in rows:
+        genres, subs = result.setdefault(tid, ([], []))
+        if kind == "genre":
+            genres.append(tag)
+        elif tag in SUBGENRE_BY_SLUG:
+            subs.append(SUBGENRE_BY_SLUG[tag].name)
+    return result
+
+
+_GENRE_LIST_CACHE: dict[str, Any] = {"at": 0.0, "value": None}
+GENRE_LIST_TTL_SECONDS = 15 * 60
+MIN_SERIES_PER_GENRE = 3
+
+
+def available_genres() -> list[str] | None:
+    """Main genres to filter by (3+ series each), or None before enrichment."""
+    now = time.monotonic()
+    if _GENRE_LIST_CACHE["value"] is not None and now - _GENRE_LIST_CACHE["at"] < GENRE_LIST_TTL_SECONDS:
+        return _GENRE_LIST_CACHE["value"] or None
+    try:
+        rows = db.fetch_all(
+            "SELECT tag FROM series_tags WHERE kind = 'genre' "
+            "GROUP BY tag HAVING count(*) >= %s ORDER BY tag",
+            (MIN_SERIES_PER_GENRE,),
+        )
+        value = [r[0] for r in rows]
+    except Exception:  # table missing or DB down: fall back, retry next time
+        return None
+    _GENRE_LIST_CACHE.update(at=now, value=value)
+    return value or None
+
+
+def _tmdb_genre_names(tmdb_ids: list[int]) -> dict[int, list[str]]:
     rows = db.fetch_all(
         """
         SELECT sg.tmdb_id, g.genre_name

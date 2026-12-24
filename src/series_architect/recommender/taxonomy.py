@@ -4,10 +4,10 @@ Series Architect - genre taxonomy.
 Two layers, modelled on IMDb:
 
 * **Main genres** use IMDb's genre names. A series gets the IMDb genres of its
-  IMDb title (up to three, from IMDb's non-commercial dataset). Without an
-  IMDb title it gets its TMDB genres mapped onto the same names. TMDB merges
-  science fiction and fantasy into one genre; when the sub-genres below say
-  which it is, the merged genre resolves to that one.
+  IMDb title (up to three, from IMDb's non-commercial dataset) plus its TMDB
+  genres mapped onto the same names. TMDB merges science fiction and fantasy
+  into one genre; when IMDb or the sub-genres below say which it is, the
+  merged genre resolves to that one.
 * **Sub-genres** are our own list in the spirit of IMDb's "interests" (IMDb
   does not publish those in its datasets). They are assigned from TMDB
   keywords, and for series without matching keywords from the similarity of
@@ -604,17 +604,20 @@ def subgenres_from_keywords(keyword_names, limit: int | None = MAX_SUBGENRES) ->
 
 
 def main_genres(tmdb_genre_ids, imdb_genres, subgenre_slugs) -> set[str]:
-    """IMDb genres when known; otherwise TMDB genres mapped, Sci-Fi & Fantasy resolved."""
-    imdb = {g for g in imdb_genres or () if g in MAIN_GENRES}
-    if imdb:
-        return imdb
-    genres: set[str] = set()
+    """IMDb genres plus TMDB genres mapped onto IMDb names.
+
+    IMDb's dataset keeps only three genres per title, often the first three
+    alphabetically (Star Trek: Action, Adventure, Drama), so TMDB fills the
+    gap. TMDB's merged Sci-Fi & Fantasy resolves to the one that IMDb or the
+    series' sub-genres name, and stays both when neither says.
+    """
+    genres = {g for g in imdb_genres or () if g in MAIN_GENRES}
     for gid in tmdb_genre_ids or ():
         if gid != TMDB_SCI_FI_FANTASY:
             genres.update(TMDB_TO_MAIN.get(gid, ()))
     if TMDB_SCI_FI_FANTASY in set(tmdb_genre_ids or ()):
         parents = {SUBGENRE_BY_SLUG[s].parent for s in subgenre_slugs or () if s in SUBGENRE_BY_SLUG}
-        genres |= ({"Sci-Fi", "Fantasy"} & parents) or {"Sci-Fi", "Fantasy"}
+        genres |= ({"Sci-Fi", "Fantasy"} & (genres | parents)) or {"Sci-Fi", "Fantasy"}
     return genres
 
 

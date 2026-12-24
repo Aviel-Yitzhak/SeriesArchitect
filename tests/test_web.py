@@ -143,3 +143,16 @@ def test_old_picks_url_redirects(client):
     response = client.get("/screen-3")
     assert response.status_code == 301
     assert response.headers["Location"].endswith("/picks")
+
+
+def test_parse_filters_uses_taxonomy_genres_when_available(monkeypatch):
+    monkeypatch.setattr(routes.service, "available_genres", lambda: ["Crime", "Sci-Fi"])
+    filters = routes.parse_filters({"genres": ["Sci-Fi", "Drama"]})
+    assert filters == {"genre_names": ["Sci-Fi"]}
+
+
+def test_rate_page_lists_taxonomy_genres(client, monkeypatch):
+    monkeypatch.setattr(routes.service, "available_genres", lambda: ["Fantasy", "Sci-Fi"])
+    response = client.get("/rate")
+    assert b">Fantasy<" in response.data
+    assert b"Sci-Fi &amp; Fantasy" not in response.data
