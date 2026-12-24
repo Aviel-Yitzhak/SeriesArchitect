@@ -5,6 +5,8 @@ name: Catalog audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/genre-taxonomy]
 
 jobs:
   audit:
