@@ -27,22 +27,44 @@ People in Israel who watch series on more than one service, know what they like,
 
 ![Recommendations: a top pick and 14 more](docs/screenshots/recommendations.jpg)
 
-Under the hood, every series in the catalog (currently 775) is compared to a profile built from your likes, on eight signals:
+Under the hood, every series in the catalog (currently 790) is compared with each series you liked, on eight signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
 
 | Signal | Weight | Why it's there |
 | --- | --- | --- |
-| Semantic similarity of the plot and themes | 30% | Catches tone and premise that genre tags miss |
+| Keywords | 45% | Specific themes (heist, small town, anti-hero) |
 | Genres | 20% | The baseline signal |
-| Keywords | 20% | Specific themes (heist, small town, anti-hero) |
-| Release year | 10% | Production style changes over the decades |
-| Country of origin | 8% | Language and storytelling traditions |
-| Popularity | 6% | Keeps niche fans away from blockbusters, and the other way round |
-| Age rating | 3% | A family show is a poor match for a violent one |
-| Number of seasons | 3% | Commitment level |
+| Semantic similarity of the plot and themes | 15% | Catches tone and premise that genre tags miss |
+| Release year | 8% | Production style changes over the decades |
+| Country of origin | 6% | Language and storytelling traditions |
+| Popularity | 3% | Keeps niche fans away from blockbusters, and the other way round |
+| Age rating | 1.5% | A family show is a poor match for a violent one |
+| Number of seasons | 1.5% | Commitment level |
 
 Series that are too similar to something you **disliked** (similarity of 0.7 or more) are removed, even if they score well otherwise.
 
 Picks are shown in rank order with no score on them. Raw scores are averages of similarities and sit in a narrow band (about 0.28 to 0.37 in production). A percentile label ("Top 1%") was tried, but almost every pick read 1% or 2%, so it told users nothing. The engine still returns `match_percentile` for analysis.
+
+## Algorithm evaluation
+
+Changes to the algorithm are measured offline before they ship (`python -m series_architect.evaluation.offline`, or the **Evaluate recommendations** workflow).
+
+**How it works.** TMDB's "recommendations" for a series list the shows that people who watched it also watched. For 77 popular seeds, the engine gets part of that list as likes, the rest is hidden, and we check how much of the hidden part comes back in our top 15. That gives 77 *single-taste* profiles. Another 60 *mixed-taste* profiles combine 5 likes from each of two seeds in different genres.
+
+**First tuning round (2026-12-24).** Two changes, chosen from 14 variants:
+
+1. **Score = half average, half top 3.** A candidate used to be scored on its average similarity to all 10 likes, which blurs a varied taste. Now half of the score comes from its 3 closest likes.
+2. **Feature weights.** The evaluation showed that keywords predict what people watch next far better than plot embeddings. Keywords went from 20% to 45% and embeddings from 30% to 15%. Raising embeddings to 50% made results worse, and removing popularity hurt as well.
+
+| Metric (top 15) | Before | After | Change |
+| --- | --- | --- | --- |
+| Recall, all profiles | 29.6% | 35.2% | +19% |
+| Recall, single taste | 36.9% | 41.4% | +12% |
+| Recall, mixed taste | 20.3% | 27.1% | +34% |
+| Profiles with at least one hit | 85.4% | 91.2% | +5.8 pts |
+| nDCG (rank-aware) | 0.199 | 0.244 | +23% |
+| List similarity (lower = more varied) | 0.386 | 0.316 | more varied |
+
+**Caveats.** The weights were chosen on the same 137 profiles they are reported on, so the gain is probably somewhat optimistic. TMDB co-watching is a proxy for taste, not a ground truth. A re-ranking that reserves slots for each taste group made lists more varied and better balanced, but lowered recall, so it was not shipped.
 
 ## Product decisions
 
@@ -151,6 +173,8 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | Algorithm: offline evaluation added; scoring blends average and top-3 similarity; keywords weighted up, embeddings down. Recall@15 +19%. |
+| 2026-12-18 | Catalog refresh with English overviews; 790 series. |
 | 2026-12-17 | Picks page simplified: no like/dislike buttons and no match label on picks. 15 picks on one screen, at `/picks`. |
 | 2026-12-17 | Redesign: a landing page, a dark cinematic UI, filters pinned while scrolling, green and red ratings, a top-pick card, match percentiles and a mobile layout. |
 | 2026-12-16 | Added a health check, failure alerts, the weekly catalog refresh, browser analytics and feedback on recommendations. Fixed production deploys: the Render start command still pointed at the pre-refactor layout, so every deploy since 2026-12-02 had failed while the old version kept serving. |

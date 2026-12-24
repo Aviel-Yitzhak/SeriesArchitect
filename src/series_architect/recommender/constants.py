@@ -6,15 +6,20 @@ reference data. Tune the algorithm here without touching code.
 # =====================================
 # Feature Weights (must sum to 1.0)
 # =====================================
+# Tuned with evaluation/offline.py (2026-12-24, 137 test profiles). Keywords
+# predict what people watch next much better than the plot embedding did;
+# see README "Algorithm" for the before/after table.
+# Previous weights: genres .20, keywords .20, embedding .30, year .10,
+# country .08, popularity .06, content rating .03, seasons .03
 FEATURE_WEIGHTS = {
     "genres": 0.20,  # Genre overlap (Jaccard similarity)
-    "keywords": 0.20,  # Keywords/themes overlap (Top-K Jaccard)
-    "embedding": 0.30,  # Semantic similarity (AI-based, understands tone/theme)
-    "year_proximity": 0.10,  # Release year proximity
-    "origin_country": 0.08,  # Same production country
-    "popularity": 0.06,  # Similar popularity level
-    "content_rating": 0.03,  # Similar age rating
-    "number_of_seasons": 0.03,  # Similar length
+    "keywords": 0.45,  # Keywords/themes overlap (Top-K Jaccard)
+    "embedding": 0.15,  # Semantic similarity of the overview text
+    "year_proximity": 0.08,  # Release year proximity
+    "origin_country": 0.06,  # Same production country
+    "popularity": 0.03,  # Similar popularity level
+    "content_rating": 0.015,  # Similar age rating
+    "number_of_seasons": 0.015,  # Similar length
 }
 
 _TOTAL_WEIGHT = sum(FEATURE_WEIGHTS.values())
@@ -97,3 +102,11 @@ LANGUAGE_NAMES = {
     "es": "Spanish",
     "ja": "Japanese",
 }
+
+
+# How a candidate's similarities to each liked series become one score.
+#   "mean": average over every like (original behaviour)
+#   "top3": average of the 3 most similar likes, so a candidate that closely
+#           matches part of a varied taste is not diluted by the rest
+#   "blend50": half of each; best in the offline evaluation
+SCORE_AGGREGATION = "blend50"

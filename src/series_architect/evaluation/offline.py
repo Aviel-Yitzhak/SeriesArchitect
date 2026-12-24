@@ -1,0 +1,332 @@
+"""
+Series Architect - Offline evaluation
+
+Measures recommendation quality on the real catalog, so every algorithm
+change can be compared before and after on the same test set.
+
+Ground truth comes from TMDB's "recommendations" for a seed series: shows
+that people who watched the seed also watched. For each seed we keep the
+recommendations that are in our catalog, give some of them to the engine as
+likes, hide the rest, and check how many hidden ones come back in our top N.
+
+Two kinds of test profile:
+  * single taste: 10 likes from one seed's group
+  * mixed taste:  5 likes from each of two seeds in different genres; this is
+    where averaging over all likes is expected to struggle
+
+Metrics (higher is better unless noted):
+  * recall@N   share of hidden targets found in the top N
+  * hit@N      share of profiles with at least one target in the top N
+  * ndcg@N     like recall, but rewards targets ranked higher
+  * mixed: balance  share of mixed profiles whose top N contains targets
+                    from both tastes
+  * list similarity  mean pairwise similarity inside each top N (lower =
+                     more varied list)
+  * coverage   distinct series recommended across all profiles / catalog
+  * score spread  top score minus Nth score (informational)
+
+Usage:
+    python -m series_architect.evaluation.offline --variants mean,top3
+"""
+
+import argparse
+import json
+import logging
+import math
+import random
+import time
+from itertools import combinations
+
+import requests
+
+from series_architect.db import fetch_all
+from series_architect.etl.tmdb import tmdb_headers
+from series_architect.recommender.features import (
+    calculate_weighted_similarity,
+    get_series_genres,
+    preload_series_data,
+)
+from series_architect.recommender.similarity import aggregate_similarities, diversify_by_taste
+
+logger = logging.getLogger(__name__)
+
+TOP_N = 15
+LIKES_PER_PROFILE = 10
+MIN_GROUP_SIZE = 8  # seed + at least 7 catalog recommendations
+SEED_POOL = 200  # most popular series considered as seeds
+MIXED_PROFILES = 60
+RANDOM_SEED = 7
+
+
+# ---------------------------------------------------------------- data
+
+
+def load_catalog() -> list[int]:
+    rows = fetch_all("SELECT tmdb_id FROM series WHERE embedding IS NOT NULL ORDER BY popularity DESC")
+    return [r[0] for r in rows]
+
+
+def tmdb_recommendations(tmdb_id: int) -> list[int]:
+    ids: list[int] = []
+    for page in (1, 2):
+        try:
+            r = requests.get(
+                f"https://api.themoviedb.org/3/tv/{tmdb_id}/recommendations",
+                headers=tmdb_headers(),
+                params={"language": "en-US", "page": page},
+                timeout=15,
+            )
+            r.raise_for_status()
+            ids += [x["id"] for x in r.json().get("results", [])]
+        except Exception:
+            logger.warning("TMDB recommendations failed for %s", tmdb_id)
+            break
+        time.sleep(0.05)
+    return ids
+
+
+def build_groups(catalog: list[int]) -> dict[int, list[int]]:
+    """seed -> [seed, recs in catalog...] (ordered by TMDB rank)."""
+    in_catalog = set(catalog)
+    groups = {}
+    for seed in catalog[:SEED_POOL]:
+        recs = [x for x in tmdb_recommendations(seed) if x in in_catalog and x != seed]
+        if len(recs) + 1 >= MIN_GROUP_SIZE:
+            groups[seed] = [seed, *recs]
+    return groups
+
+
+def primary_genre(tmdb_id: int) -> str | None:
+    genres = sorted(get_series_genres(tmdb_id) or [])
+    return genres[0] if genres else None
+
+
+def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
+    rng = random.Random(RANDOM_SEED)
+    profiles = []
+
+    # Single taste: first 10 of the group as likes (seed first), rest hidden.
+    for seed, group in groups.items():
+        likes = (
+            group[:LIKES_PER_PROFILE] if len(group) > LIKES_PER_PROFILE + 2 else group[: len(group) // 2 + 1]
+        )
+        targets = [x for x in group if x not in likes]
+        if targets:
+            profiles.append({"kind": "single", "seeds": [seed], "likes": likes, "targets": [targets]})
+
+    # Mixed taste: two seeds with different primary genres, 5 likes each.
+    seeds = list(groups)
+    pairs = [(a, b) for a, b in combinations(seeds, 2) if primary_genre(a) != primary_genre(b)]
+    rng.shuffle(pairs)
+    for a, b in pairs:
+        if len([p for p in profiles if p["kind"] == "mixed"]) >= MIXED_PROFILES:
+            break
+        half = LIKES_PER_PROFILE // 2
+        likes_a, likes_b = groups[a][:half], groups[b][:half]
+        likes = likes_a + [x for x in likes_b if x not in likes_a]
+        ta = [x for x in groups[a][half:] if x not in likes]
+        tb = [x for x in groups[b][half:] if x not in likes]
+        if ta and tb:
+            profiles.append({"kind": "mixed", "seeds": [a, b], "likes": likes, "targets": [ta, tb]})
+    return profiles
+
+
+# ---------------------------------------------------------------- scoring
+
+
+# Alternative feature weights to try (each sums to 1.0)
+WEIGHT_PRESETS = {
+    # The weights before tuning, kept as the baseline: run "mean@v1,blend50"
+    "v1": {
+        "embedding": 0.30,
+        "genres": 0.20,
+        "keywords": 0.20,
+        "year_proximity": 0.10,
+        "origin_country": 0.08,
+        "popularity": 0.06,
+        "content_rating": 0.03,
+        "number_of_seasons": 0.03,
+    },
+    "emb50": {
+        "embedding": 0.50,
+        "genres": 0.15,
+        "keywords": 0.15,
+        "year_proximity": 0.08,
+        "origin_country": 0.05,
+        "popularity": 0.04,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "kw35": {
+        "embedding": 0.25,
+        "genres": 0.20,
+        "keywords": 0.35,
+        "year_proximity": 0.08,
+        "origin_country": 0.06,
+        "popularity": 0.03,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "kw45": {
+        "embedding": 0.15,
+        "genres": 0.20,
+        "keywords": 0.45,
+        "year_proximity": 0.08,
+        "origin_country": 0.06,
+        "popularity": 0.03,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "kw40g25": {
+        "embedding": 0.20,
+        "genres": 0.25,
+        "keywords": 0.40,
+        "year_proximity": 0.06,
+        "origin_country": 0.06,
+        "popularity": 0.0,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "kw35nopop": {
+        "embedding": 0.25,
+        "genres": 0.22,
+        "keywords": 0.35,
+        "year_proximity": 0.08,
+        "origin_country": 0.07,
+        "popularity": 0.0,
+        "content_rating": 0.015,
+        "number_of_seasons": 0.015,
+    },
+    "content": {
+        "embedding": 0.35,
+        "genres": 0.25,
+        "keywords": 0.25,
+        "year_proximity": 0.05,
+        "origin_country": 0.05,
+        "popularity": 0.0,
+        "content_rating": 0.025,
+        "number_of_seasons": 0.025,
+    },
+}
+
+
+class SimilarityCache:
+    def __init__(self, weights=None):
+        self.weights = weights
+        self._cache: dict[tuple[int, int], float] = {}
+
+    def __call__(self, a: int, b: int) -> float:
+        key = (a, b) if a < b else (b, a)
+        if key not in self._cache:
+            self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
+        return self._cache[key]
+
+
+def rank(likes: list[int], catalog: list[int], sim: SimilarityCache, method: str) -> list[tuple[int, float]]:
+    """Variants: an aggregation (mean, top3, blend50, ...) or taste:<aggregation>:<threshold>."""
+    if method.startswith("taste:"):
+        _, agg, thr = method.split(":")
+        scored = rank(likes, catalog, sim, agg)
+        top = diversify_by_taste(scored, likes, TOP_N, sim, float(thr))
+        top_ids = {c for c, _ in top}
+        return top + [x for x in scored if x[0] not in top_ids]
+    liked = set(likes)
+    scored = [
+        (c, aggregate_similarities([sim(c, like) for like in likes], method))
+        for c in catalog
+        if c not in liked
+    ]
+    scored.sort(key=lambda x: x[1], reverse=True)
+    return scored
+
+
+def evaluate(profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str) -> dict:
+    recalls, hits, ndcgs, spreads, list_sims, balanced = [], [], [], [], [], []
+    seen = set()
+    by_kind = {"single": [], "mixed": []}
+    for p in profiles:
+        ranked = rank(p["likes"], catalog, sim, method)
+        top = [c for c, _ in ranked[:TOP_N]]
+        seen.update(top)
+        all_targets = {t for group in p["targets"] for t in group}
+        found = [c for c in top if c in all_targets]
+        recall = len(found) / len(all_targets)
+        dcg = sum(1 / math.log2(i + 2) for i, c in enumerate(top) if c in all_targets)
+        ideal = sum(1 / math.log2(i + 2) for i in range(min(len(all_targets), TOP_N)))
+        recalls.append(recall)
+        hits.append(1.0 if found else 0.0)
+        ndcgs.append(dcg / ideal if ideal else 0.0)
+        spreads.append(ranked[0][1] - ranked[TOP_N - 1][1])
+        pairs = list(combinations(top, 2))
+        list_sims.append(sum(sim(a, b) for a, b in pairs) / len(pairs))
+        by_kind[p["kind"]].append(recall)
+        if p["kind"] == "mixed":
+            balanced.append(1.0 if all(any(c in set(g) for c in top) for g in p["targets"]) else 0.0)
+
+    def avg(xs):
+        return round(sum(xs) / len(xs), 4) if xs else None
+
+    return {
+        "variant": method,
+        "profiles": len(profiles),
+        f"recall@{TOP_N}": avg(recalls),
+        f"recall@{TOP_N} single": avg(by_kind["single"]),
+        f"recall@{TOP_N} mixed": avg(by_kind["mixed"]),
+        f"hit@{TOP_N}": avg(hits),
+        f"ndcg@{TOP_N}": avg(ndcgs),
+        "mixed balance": avg(balanced),
+        "list similarity (lower=varied)": avg(list_sims),
+        "coverage": round(len(seen) / len(catalog), 4),
+        "score spread": avg(spreads),
+    }
+
+
+def to_markdown(results: list[dict]) -> str:
+    keys = [k for k in results[0] if k != "variant"]
+    head = "| metric | " + " | ".join(r["variant"] for r in results) + " |"
+    sep = "| --- |" + " --- |" * len(results)
+    rows = [f"| {k} | " + " | ".join(str(r[k]) for r in results) + " |" for k in keys]
+    return "\n".join([head, sep, *rows])
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--variants", default="mean@v1,blend50")
+    parser.add_argument("--out", default="eval-results.json")
+    args = parser.parse_args()
+
+    catalog = load_catalog()
+    logger.info("Catalog: %d series with embeddings", len(catalog))
+    preload_series_data(catalog)
+    groups = build_groups(catalog)
+    profiles = build_profiles(groups)
+    logger.info(
+        "Profiles: %d single, %d mixed (from %d seed groups)",
+        sum(p["kind"] == "single" for p in profiles),
+        sum(p["kind"] == "mixed" for p in profiles),
+        len(groups),
+    )
+
+    sims = {None: SimilarityCache()}
+    results = []
+    for variant in args.variants.split(","):
+        variant = variant.strip()
+        method, _, preset = variant.partition("@")  # e.g. blend50@emb50
+        key = preset or None
+        if key not in sims:
+            sims[key] = SimilarityCache(WEIGHT_PRESETS[key])
+        started = time.time()
+        res = evaluate(profiles, catalog, sims[key], method)
+        res["variant"] = variant
+        results.append(res)
+        logger.info("%s done in %.0fs", variant, time.time() - started)
+
+    table = to_markdown(results)
+    print("\n=== EVAL RESULTS ===\n" + table + "\n=== END EVAL RESULTS ===")
+    with open(args.out, "w") as f:
+        json.dump({"results": results, "profiles": profiles}, f)
+
+
+if __name__ == "__main__":
+    main()

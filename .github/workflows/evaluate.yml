@@ -1,0 +1,39 @@
+name: Evaluate recommendations
+
+# Runs the offline evaluation against the production catalog and prints a
+# before/after table for the chosen scoring variants. Uses the same secrets as
+# catalog-refresh.yml. Read-only: it never writes to the database.
+
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: "Variants: aggregation[@weights], e.g. mean@v1 (old), blend50 (current), top3@kw35, taste:blend50:0.55"
+        default: "mean@v1,blend50"
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT || '5432' }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASS: ${{ secrets.DB_PASS }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - name: Run offline evaluation
+        run: |
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean@v1,blend50' }}" | tee eval.log
+          sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval-results.json

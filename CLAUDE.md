@@ -52,7 +52,7 @@ src/series_architect/
 └── web/                 # Flask: routes.py, templates/, static/css/app.css, static/js/
 ```
 
-Scoring: for each candidate, the average weighted similarity to every liked series (anchors count twice). Weights: embedding 0.30, genres 0.20, keywords 0.20, year 0.10, country 0.08, popularity 0.06, content rating 0.03, seasons 0.03.
+Scoring: for each candidate, the weighted similarity to every liked series, combined as half the average plus half the average of the 3 closest (`SCORE_AGGREGATION = "blend50"`). Weights (tuned 2026-12-24): keywords 0.45, genres 0.20, embedding 0.15, year 0.08, country 0.06, popularity 0.03, content rating 0.015, seasons 0.015.
 
 Routes: `/` landing · `/how-it-works` · `/rate` · `/picks` (`/screen-3` redirects with a 301) · `/health` · `/api/get-series` · `/api/save-ratings` · `/api/get-recommendations` · `/api/series/<id>`.
 
@@ -90,12 +90,12 @@ If you rename an event, update the dashboard too.
 
 ## Known data and algorithm issues (this phase's backlog)
 
-1. **Scores are compressed (0.28–0.37) and nearly flat across the top 15.** Averaging similarity over all likes washes out the signal when likes are diverse. Ideas to evaluate: max or top-k similarity instead of the mean, clustering likes into taste groups, re-weighting features, popularity calibration.
+1. **Scores were compressed (0.28–0.37) and nearly flat.** First round done (blend50 + new weights, recall@15 +19%). Averaging similarity over all likes washes out the signal when likes are diverse. Ideas to evaluate: max or top-k similarity instead of the mean, clustering likes into taste groups, re-weighting features, popularity calibration.
 2. **Overview language (decided 2026-12-18: English).** `tmdb.py` now prefers the English overview, with Hebrew as a fallback. Rows switch to English on `series-catalog repair`, and the embeddings must be recomputed afterwards. This changes the embedding input, so compare recommendations before and after.
 3. **Some series have no `vote_average`.** They were loaded before that field existed. `series-catalog repair` fixes it (needs DB access).
 4. **The like threshold differs between layers.** The UI needs 10 likes; the engine needs 5 likes and 10 ratings in total.
 5. **Catalog balance:** check how many series each language has and how many lack embeddings, keywords or posters.
-6. **No offline quality measurement beyond the TMDB benchmark.** A repeatable evaluation (fixed test profiles, before/after metrics) should exist before changing the algorithm, so every change can be shown with numbers.
+6. **Offline evaluation exists** (`evaluation/offline.py`, workflow `evaluate.yml`, results in README). Run it before and after any algorithm change. `mean@v1` is the pre-tuning baseline. Next ideas: hold out a test split to avoid tuning on the reported set; TMDB recommendations as a feature; a stronger English embedding model (embeddings are the weakest signal now).
 
 ## How to work here
 
