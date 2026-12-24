@@ -1,0 +1,35 @@
+name: Catalog audit
+
+# Read-only report on the production catalog: balance by language, missing
+# fields, and keyword coverage of the merged "Sci-Fi & Fantasy" genre.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT || '5432' }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASS: ${{ secrets.DB_PASS }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - name: Run audit
+        run: |
+          python -m series_architect.evaluation.catalog_audit | tee audit.log
+          sed -n '/=== AUDIT ===/,/=== END AUDIT ===/p' audit.log | sed '1d;$d' > audit.md
+          cat audit.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-audit
+          path: audit.md

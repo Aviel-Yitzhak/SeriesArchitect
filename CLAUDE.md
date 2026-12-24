@@ -43,6 +43,7 @@ src/series_architect/
 │   ├── catalog.py       # CLI: series-catalog expand <lang> --pages N | repair
 │   └── embeddings.py    # recompute all embeddings (sentence-transformers, ~470MB)
 ├── recommender/
+│   ├── subgenres.py     # splits TMDB "Sci-Fi & Fantasy" by keywords
 │   ├── constants.py     # FEATURE_WEIGHTS, MIN_LIKES=5, MIN_TOTAL_RATINGS=10, thresholds
 │   ├── features.py      # per-series data cache, feature extraction
 │   ├── similarity.py    # weighted similarity, user profile, scoring, match_percentile
@@ -94,8 +95,9 @@ If you rename an event, update the dashboard too.
 2. **Overview language (decided 2026-12-18: English).** `tmdb.py` now prefers the English overview, with Hebrew as a fallback. Rows switch to English on `series-catalog repair`, and the embeddings must be recomputed afterwards. This changes the embedding input, so compare recommendations before and after.
 3. **Some series have no `vote_average`.** They were loaded before that field existed. `series-catalog repair` fixes it (needs DB access).
 4. **The like threshold differs between layers.** The UI needs 10 likes; the engine needs 5 likes and 10 ratings in total.
-5. **Catalog balance:** check how many series each language has and how many lack embeddings, keywords or posters.
+5. **Catalog balance** (audit 2026-12-24, workflow `catalog-audit.yml`): en 404, he 292, es 69, ja 29. **180 series (23%) have no keywords**, the 45% signal, so they are matched on genres and embeddings only. 43 have no genres, 13 no overview, 6 no poster. `title_he` falls back to the original title (28 Spanish/Japanese).
 6. **Offline evaluation exists** (`evaluation/offline.py`, workflow `evaluate.yml`, results in README). Run it before and after any algorithm change. `mean@v1` is the pre-tuning baseline. Next ideas: hold out a test split to avoid tuning on the reported set; TMDB recommendations as a feature; a stronger English embedding model (embeddings are the weakest signal now).
+7. **Sci-Fi & Fantasy sub-genres** (`recommender/subgenres.py`, `USE_SUBGENRES`). TMDB merges sci-fi and fantasy and has no superhero genre; we split it by keywords. Eval variants take `~nosub` for the comparison. Check the keyword lists when the catalog grows.
 
 ## How to work here
 

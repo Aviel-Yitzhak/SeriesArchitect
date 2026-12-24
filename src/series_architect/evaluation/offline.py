@@ -24,6 +24,14 @@ Metrics (higher is better unless noted):
                      more varied list)
   * coverage   distinct series recommended across all profiles / catalog
   * score spread  top score minus Nth score (informational)
+  * sub-genre purity  separate profiles of 9 likes from one sub-genre of
+                      "Sci-Fi & Fantasy" (e.g. only fantasy); share of the
+                      top N in that sub-genre. Labels come from keywords
+                      (recommender/subgenres.py), so read it alongside recall,
+                      which has independent ground truth.
+
+Variant syntax: aggregation[@weights][~nosub], e.g. blend50~nosub (without
+sub-genres) or blend50 (current production).
 
 Usage:
     python -m series_architect.evaluation.offline --variants mean,top3
@@ -41,12 +49,15 @@ import requests
 
 from series_architect.db import fetch_all
 from series_architect.etl.tmdb import tmdb_headers
+from series_architect.recommender import features
 from series_architect.recommender.features import (
     calculate_weighted_similarity,
     get_series_genres,
+    get_series_subgenres,
     preload_series_data,
 )
 from series_architect.recommender.similarity import aggregate_similarities, diversify_by_taste
+from series_architect.recommender.subgenres import SUBGENRE_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +67,8 @@ MIN_GROUP_SIZE = 8  # seed + at least 7 catalog recommendations
 SEED_POOL = 200  # most popular series considered as seeds
 MIXED_PROFILES = 60
 RANDOM_SEED = 7
+SUBGENRE_PROFILES = 6  # per sub-genre
+SUBGENRE_LIKES = 9
 
 
 # ---------------------------------------------------------------- data
@@ -97,8 +110,27 @@ def build_groups(catalog: list[int]) -> dict[int, list[int]]:
 
 
 def primary_genre(tmdb_id: int) -> str | None:
-    genres = sorted(get_series_genres(tmdb_id) or [])
+    # Raw TMDB genres, so the test set is the same with and without sub-genres.
+    enabled, features.subgenres_enabled = features.subgenres_enabled, False
+    try:
+        genres = sorted(get_series_genres(tmdb_id) or [])
+    finally:
+        features.subgenres_enabled = enabled
     return genres[0] if genres else None
+
+
+def build_subgenre_profiles(catalog: list[int]) -> list[dict]:
+    """Profiles that like only one sub-genre, from series with exactly that one."""
+    rng = random.Random(RANDOM_SEED)
+    profiles = []
+    for sub, name in SUBGENRE_NAMES.items():
+        pure = [c for c in catalog if get_series_subgenres(c) == {sub}]
+        if len(pure) < SUBGENRE_LIKES + 3:
+            logger.info("Sub-genre %s: only %d pure series, skipped", name, len(pure))
+            continue
+        for _ in range(SUBGENRE_PROFILES):
+            profiles.append({"subgenre": sub, "name": name, "likes": rng.sample(pure, SUBGENRE_LIKES)})
+    return profiles
 
 
 def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
@@ -211,13 +243,15 @@ WEIGHT_PRESETS = {
 
 
 class SimilarityCache:
-    def __init__(self, weights=None):
+    def __init__(self, weights=None, subgenres=True):
         self.weights = weights
+        self.subgenres = subgenres
         self._cache: dict[tuple[int, int], float] = {}
 
     def __call__(self, a: int, b: int) -> float:
         key = (a, b) if a < b else (b, a)
         if key not in self._cache:
+            features.subgenres_enabled = self.subgenres
             self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 
@@ -281,6 +315,18 @@ def evaluate(profiles: list[dict], catalog: list[int], sim: SimilarityCache, met
     }
 
 
+def subgenre_purity(profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str) -> dict:
+    by_sub: dict[str, list[float]] = {}
+    for p in profiles:
+        top = [c for c, _ in rank(p["likes"], catalog, sim, method)[:TOP_N]]
+        share = sum(p["subgenre"] in get_series_subgenres(c) for c in top) / TOP_N
+        by_sub.setdefault(p["name"], []).append(share)
+    out = {f"purity {name}": round(sum(v) / len(v), 4) for name, v in by_sub.items()}
+    all_shares = [x for v in by_sub.values() for x in v]
+    out["sub-genre purity"] = round(sum(all_shares) / len(all_shares), 4) if all_shares else None
+    return out
+
+
 def to_markdown(results: list[dict]) -> str:
     keys = [k for k in results[0] if k != "variant"]
     head = "| metric | " + " | ".join(r["variant"] for r in results) + " |"
@@ -292,7 +338,7 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="mean@v1,blend50")
+    parser.add_argument("--variants", default="blend50~nosub,blend50")
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
@@ -308,16 +354,21 @@ def main():
         len(groups),
     )
 
-    sims = {None: SimilarityCache()}
+    sub_profiles = build_subgenre_profiles(catalog)
+    logger.info("Sub-genre profiles: %d", len(sub_profiles))
+
+    sims = {}
     results = []
     for variant in args.variants.split(","):
         variant = variant.strip()
-        method, _, preset = variant.partition("@")  # e.g. blend50@emb50
-        key = preset or None
+        spec, _, flag = variant.partition("~")  # e.g. blend50@emb50~nosub
+        method, _, preset = spec.partition("@")
+        key = (preset or None, flag != "nosub")
         if key not in sims:
-            sims[key] = SimilarityCache(WEIGHT_PRESETS[key])
+            sims[key] = SimilarityCache(WEIGHT_PRESETS[key[0]] if key[0] else None, subgenres=key[1])
         started = time.time()
         res = evaluate(profiles, catalog, sims[key], method)
+        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method))
         res["variant"] = variant
         results.append(res)
         logger.info("%s done in %.0fs", variant, time.time() - started)
