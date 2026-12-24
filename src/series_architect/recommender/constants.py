@@ -13,6 +13,7 @@ reference data. Tune the algorithm here without touching code.
 # country .08, popularity .06, content rating .03, seasons .03
 FEATURE_WEIGHTS = {
     "genres": 0.20,  # Genre overlap (Jaccard similarity)
+    "subgenres": 0.0,  # Sub-genre overlap (taxonomy), weight set by the eval
     "keywords": 0.45,  # Keywords/themes overlap (Top-K Jaccard)
     "embedding": 0.15,  # Semantic similarity of the overview text
     "year_proximity": 0.08,  # Release year proximity
@@ -114,3 +115,8 @@ SCORE_AGGREGATION = "blend50"
 # Split TMDB's merged "Sci-Fi & Fantasy" genre into Sci-Fi, Fantasy, Superhero
 # and Supernatural, using keywords (recommender/subgenres.py).
 USE_SUBGENRES = True
+
+# IMDb-style main genres and sub-genres from series_tags (recommender/
+# taxonomy.py, filled by etl/genres.py). Falls back to TMDB genres for series
+# without tags.
+USE_TAXONOMY = True

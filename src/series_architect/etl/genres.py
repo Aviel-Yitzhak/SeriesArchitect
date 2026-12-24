@@ -9,8 +9,9 @@ Steps (all idempotent):
   4. Build main genres and keyword sub-genres (recommender/taxonomy.py).
   5. For series without keyword sub-genres, assign the closest sub-genre by
      embedding similarity between the overview and each sub-genre's
-     description, but only when that is accurate enough: accuracy is first
-     measured on series that do have keyword sub-genres.
+     description, among the sub-genres of the series' main genres. Only when
+     that is accurate enough: accuracy is first measured on series that do
+     have keyword sub-genres.
   6. Replace ``series_tags`` in one transaction and print a markdown report.
 
 Run:  python -m series_architect.etl.genres --imdb-basics title.basics.tsv.gz
@@ -60,7 +61,7 @@ SCHEMA = [
 
 # The embedding sub-genre is kept only if it was right at least this often on
 # the series whose sub-genres we know from keywords.
-MIN_EMBEDDING_PRECISION = 0.5
+MIN_EMBEDDING_PRECISION = 0.6
 THRESHOLDS = (0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50)
 
 
@@ -185,7 +186,7 @@ def build_tags(series: dict[int, dict], imdb: dict[str, list[str]], use_embeddin
     for s in series.values():
         s["imdb_genres"] = imdb.get(s["imdb_id"] or "", [])
         s["kw_subgenres"] = subgenres_from_keywords(s["keywords"])
-        # Genres before sub-genres add their parents: used to limit the embedding.
+        # Main genres limit which sub-genres the embedding may choose.
         s["base_genres"] = main_genres(s["tmdb_genres"], s["imdb_genres"], ())
 
     emb_subs, accuracy, threshold = embedding_subgenres(series) if use_embedding else ({}, [], None)
@@ -200,8 +201,6 @@ def build_tags(series: dict[int, dict], imdb: dict[str, list[str]], use_embeddin
         s["genres"], s["subgenres"] = genres, subs
         for g in sorted(genres):
             source = "imdb" if g in s["imdb_genres"] else "tmdb"
-            if source == "tmdb" and g not in s["base_genres"]:
-                source = "derived"
             rows.append((tid, g, "genre", source, None))
         for slug, (source, score) in subs.items():
             rows.append((tid, slug, "subgenre", source, score))

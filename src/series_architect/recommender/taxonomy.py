@@ -4,10 +4,10 @@ Series Architect - genre taxonomy.
 Two layers, modelled on IMDb:
 
 * **Main genres** use IMDb's genre names. A series gets the IMDb genres of its
-  IMDb title (up to three, from IMDb's non-commercial dataset) plus its TMDB
-  genres mapped onto the same names. TMDB merges science fiction and fantasy
-  into one genre; when IMDb or the sub-genres below say which it is, the
-  merged genre resolves to that one.
+  IMDb title (up to three, from IMDb's non-commercial dataset). Without an
+  IMDb title it gets its TMDB genres mapped onto the same names. TMDB merges
+  science fiction and fantasy into one genre; when the sub-genres below say
+  which it is, the merged genre resolves to that one.
 * **Sub-genres** are our own list in the spirit of IMDb's "interests" (IMDb
   does not publish those in its datasets). They are assigned from TMDB
   keywords, and for series without matching keywords from the similarity of
@@ -189,7 +189,6 @@ SUBGENRES: tuple[SubGenre, ...] = (
             "teen superhero",
             "super villain",
             "supervillain",
-            "secret identity",
             "crime fighter",
             "dc comics",
         },
@@ -309,8 +308,8 @@ SUBGENRES: tuple[SubGenre, ...] = (
         "heist-con",
         "Heist & Con Artists",
         "Crime",
-        {"heist", "con man", "white collar criminal", "double life"},
-        "Thieves plan a heist, or con artists lead a double life of scams and lies.",
+        {"heist", "con man", "white collar criminal"},
+        "Thieves plan a heist, or con artists pull off scams and lies.",
     ),
     # --- Thriller
     _sg(
@@ -335,8 +334,8 @@ SUBGENRES: tuple[SubGenre, ...] = (
         "psychological-thriller",
         "Psychological Thriller",
         "Thriller",
-        {"psychological thriller", "manipulation", "psychological drama", "disappearance"},
-        "A tense psychological thriller of manipulation, obsession and a disappearance nobody can explain.",
+        {"psychological thriller"},
+        "A tense psychological thriller of manipulation, obsession and paranoia.",
     ),
     _sg(
         "conspiracy",
@@ -466,7 +465,7 @@ SUBGENRES: tuple[SubGenre, ...] = (
         "sitcom",
         "Sitcom",
         "Comedy",
-        {"sitcom", "roommates", "group of friends", "neighbor", "diner", "bar"},
+        {"sitcom", "roommates", "group of friends"},
         "A sitcom about a group of friends, roommates or neighbors and their everyday funny situations.",
     ),
     _sg(
@@ -547,7 +546,7 @@ SUBGENRES: tuple[SubGenre, ...] = (
         "survival",
         "Survival",
         "Adventure",
-        {"survival", "island", "disaster", "escape"},
+        {"survival", "disaster"},
         "People stranded after a disaster or on an island fight to survive and escape.",
     ),
     _sg(
@@ -589,29 +588,33 @@ for _s in SUBGENRES:
 ALL_SUBGENRE_KEYWORDS = frozenset(_KEYWORD_TO_SLUGS)
 
 
-def subgenres_from_keywords(keyword_names) -> set[str]:
-    slugs: set[str] = set()
+MAX_SUBGENRES = 3
+
+
+def subgenres_from_keywords(keyword_names, limit: int | None = MAX_SUBGENRES) -> set[str]:
+    """Sub-genres whose keywords the series has; the `limit` with the most matches."""
+    counts: dict[str, int] = {}
     for name in keyword_names:
         if name:
-            slugs |= _KEYWORD_TO_SLUGS.get(name.strip().lower(), set())
-    return slugs
+            for slug in _KEYWORD_TO_SLUGS.get(name.strip().lower(), ()):
+                counts[slug] = counts.get(slug, 0) + 1
+    order = {s.slug: i for i, s in enumerate(SUBGENRES)}
+    ranked = sorted(counts, key=lambda slug: (-counts[slug], order[slug]))
+    return set(ranked[:limit] if limit else ranked)
 
 
 def main_genres(tmdb_genre_ids, imdb_genres, subgenre_slugs) -> set[str]:
-    """IMDb genres plus mapped TMDB genres, with Sci-Fi & Fantasy resolved."""
-    genres = {g for g in imdb_genres or () if g in MAIN_GENRES}
+    """IMDb genres when known; otherwise TMDB genres mapped, Sci-Fi & Fantasy resolved."""
+    imdb = {g for g in imdb_genres or () if g in MAIN_GENRES}
+    if imdb:
+        return imdb
+    genres: set[str] = set()
     for gid in tmdb_genre_ids or ():
-        if gid == TMDB_SCI_FI_FANTASY:
-            continue
-        genres.update(TMDB_TO_MAIN.get(gid, ()))
+        if gid != TMDB_SCI_FI_FANTASY:
+            genres.update(TMDB_TO_MAIN.get(gid, ()))
     if TMDB_SCI_FI_FANTASY in set(tmdb_genre_ids or ()):
         parents = {SUBGENRE_BY_SLUG[s].parent for s in subgenre_slugs or () if s in SUBGENRE_BY_SLUG}
-        resolved = {"Sci-Fi", "Fantasy"} & (genres | parents)
-        genres |= resolved or {"Sci-Fi", "Fantasy"}
-    # A sub-genre implies its main genre (Space Sci-Fi -> Sci-Fi).
-    for s in subgenre_slugs or ():
-        if s in SUBGENRE_BY_SLUG:
-            genres.add(SUBGENRE_BY_SLUG[s].parent)
+        genres |= ({"Sci-Fi", "Fantasy"} & parents) or {"Sci-Fi", "Fantasy"}
     return genres
 
 

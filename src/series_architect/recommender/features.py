@@ -18,6 +18,7 @@ from series_architect.recommender.constants import (
     SEASONS_DIFF_MAX,
     TOP_KEYWORDS_COUNT,
     USE_SUBGENRES,
+    USE_TAXONOMY,
 )
 from series_architect.recommender.subgenres import (
     ALL_SUBGENRE_KEYWORDS,
@@ -25,6 +26,7 @@ from series_architect.recommender.subgenres import (
     expand_genres,
     subgenres_from_keywords,
 )
+from series_architect.recommender.taxonomy import main_genres as taxonomy_main_genres
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,13 @@ _GENRES_CACHE = {}
 _KEYWORDS_CACHE = {}
 _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 
-# Can be switched off to compare with and without sub-genres (offline eval).
+_TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
+
+# Switches for the offline eval (compare genre models on the same data):
+#   taxonomy_enabled  IMDb-style main genres + sub-genres from series_tags
+#   subgenres_enabled TMDB genres with Sci-Fi & Fantasy split (used when the
+#                     taxonomy is off)
+taxonomy_enabled = USE_TAXONOMY
 subgenres_enabled = USE_SUBGENRES
 
 # The catalog is refreshed weekly from TMDB. Without an expiry a long-running
@@ -48,11 +56,12 @@ _cache_loaded_at = time.monotonic()
 
 def clear_cache():
     """Clear all caches (useful for testing)."""
-    global _SERIES_CACHE, _GENRES_CACHE, _KEYWORDS_CACHE, _SUBGENRES_CACHE, _cache_loaded_at
+    global _SERIES_CACHE, _GENRES_CACHE, _KEYWORDS_CACHE, _SUBGENRES_CACHE, _TAGS_CACHE, _cache_loaded_at
     _SERIES_CACHE = {}
     _GENRES_CACHE = {}
     _KEYWORDS_CACHE = {}
     _SUBGENRES_CACHE = {}
+    _TAGS_CACHE = {}
     _cache_loaded_at = time.monotonic()
 
 
@@ -126,6 +135,23 @@ def preload_series_data(tmdb_ids):
     if sf_ids:
         _load_subgenres(sf_ids)
 
+    # 5. Main genres and sub-genres from the taxonomy (etl/genres.py)
+    _load_tags(ids_to_fetch)
+
+
+def _load_tags(tmdb_ids):
+    placeholders = ",".join(["%s"] * len(tmdb_ids))
+    try:
+        rows = fetch_query(
+            f"SELECT tmdb_id, tag, kind FROM series_tags WHERE tmdb_id IN ({placeholders})", tuple(tmdb_ids)
+        )
+    except Exception:  # table not created yet: fall back to TMDB genres
+        logger.warning("series_tags unavailable; using TMDB genres")
+        return
+    for tid, tag, kind in rows:
+        genres, subs = _TAGS_CACHE.setdefault(tid, (set(), set()))
+        (genres if kind == "genre" else subs).add(tag)
+
 
 def _load_subgenres(tmdb_ids):
     placeholders = ",".join(["%s"] * len(tmdb_ids))
@@ -197,21 +223,40 @@ def get_series_data(tmdb_id):
 
 def get_series_genres(tmdb_id):
     """
-    Genre ids for a series, with "Sci-Fi & Fantasy" replaced by its
-    sub-genres when they are known and enabled. Uses caching.
+    Genres of a series. With the taxonomy on: IMDb-style main genre names from
+    series_tags, or the TMDB genres mapped onto those names when the series
+    has no tags yet. With it off: TMDB genre ids, with "Sci-Fi & Fantasy"
+    replaced by its sub-genres when enabled. Uses caching.
 
     Returns:
-        set: Set of genre_ids
+        set: genre names (taxonomy) or genre ids
     """
     if tmdb_id not in _GENRES_CACHE:
         query = "SELECT genre_id FROM series_genres WHERE tmdb_id = %s"
         _GENRES_CACHE[tmdb_id] = set(row[0] for row in fetch_query(query, (tmdb_id,)))
     genres = _GENRES_CACHE[tmdb_id]
+    if taxonomy_enabled:
+        if tmdb_id in _TAGS_CACHE and _TAGS_CACHE[tmdb_id][0]:
+            return _TAGS_CACHE[tmdb_id][0]
+        return taxonomy_main_genres(genres, (), ())
     if not subgenres_enabled or SCI_FI_FANTASY_GENRE_ID not in genres:
         return genres
     if tmdb_id not in _SUBGENRES_CACHE:
         _load_subgenres([tmdb_id])
     return expand_genres(genres, _SUBGENRES_CACHE[tmdb_id])
+
+
+def get_series_tag_subgenres(tmdb_id):
+    """Sub-genre slugs from series_tags (empty when none or not loaded)."""
+    tags = _TAGS_CACHE.get(tmdb_id)
+    return tags[1] if tags else set()
+
+
+def calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b):
+    """Jaccard over taxonomy sub-genres; 0 when the taxonomy is off."""
+    if not taxonomy_enabled:
+        return 0.0
+    return jaccard_similarity(get_series_tag_subgenres(tmdb_id_a), get_series_tag_subgenres(tmdb_id_b))
 
 
 def get_series_subgenres(tmdb_id):
@@ -491,6 +536,7 @@ def calculate_weighted_similarity(tmdb_id_a, tmdb_id_b, weights=None):
     # Calculate individual feature similarities
     similarities = {
         "genres": calculate_genres_similarity(tmdb_id_a, tmdb_id_b),
+        "subgenres": calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b),
         "keywords": calculate_keywords_similarity(tmdb_id_a, tmdb_id_b),
         "year_proximity": calculate_year_proximity(tmdb_id_a, tmdb_id_b),
         "origin_country": calculate_origin_country_similarity(tmdb_id_a, tmdb_id_b),
