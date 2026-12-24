@@ -100,6 +100,32 @@ def audit() -> str:
         )
         + "\n"
     )
+    glob = fetch_all(
+        """
+        SELECT k.name, count(*) AS n
+        FROM series_keywords sk JOIN keywords k ON k.keyword_id = sk.keyword_id
+        GROUP BY k.name HAVING count(*) >= 3 ORDER BY n DESC, k.name
+        """
+    )
+    out.append(
+        f"## All keywords used by 3+ series ({len(glob)})\n\n" + "; ".join(f"{n} {c}" for n, c in glob) + "\n"
+    )
+    genres = fetch_all(
+        """
+        SELECT g.genre_id, g.genre_name, count(sg.tmdb_id)
+        FROM genres g LEFT JOIN series_genres sg ON sg.genre_id = g.genre_id
+        GROUP BY 1, 2 ORDER BY 3 DESC
+        """
+    )
+    out.append("## TMDB genres\n\n" + _table(["genre_id", "name", "series"], genres) + "\n")
+    nokw = fetch_all(
+        """
+        SELECT original_language, count(*) FROM series s
+        WHERE NOT EXISTS (SELECT 1 FROM series_keywords k WHERE k.tmdb_id = s.tmdb_id)
+        GROUP BY 1 ORDER BY 2 DESC
+        """
+    )
+    out.append("## Series with no keywords, by language\n\n" + _table(["Language", "Series"], nokw) + "\n")
     return "\n".join(out)
 
 

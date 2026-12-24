@@ -11,9 +11,12 @@ reference data. Tune the algorithm here without touching code.
 # see README "Algorithm" for the before/after table.
 # Previous weights: genres .20, keywords .20, embedding .30, year .10,
 # country .08, popularity .06, content rating .03, seasons .03
+# Second round (same day): sub-genres take .10 (from genres .05, keywords
+# .05); preset "v2" in the eval holds the weights before that.
 FEATURE_WEIGHTS = {
-    "genres": 0.20,  # Genre overlap (Jaccard similarity)
-    "keywords": 0.45,  # Keywords/themes overlap (Top-K Jaccard)
+    "genres": 0.15,  # Genre overlap (Jaccard similarity)
+    "subgenres": 0.10,  # Sub-genre overlap (taxonomy, Jaccard)
+    "keywords": 0.40,  # Keywords/themes overlap (Top-K Jaccard)
     "embedding": 0.15,  # Semantic similarity of the overview text
     "year_proximity": 0.08,  # Release year proximity
     "origin_country": 0.06,  # Same production country
@@ -114,3 +117,9 @@ SCORE_AGGREGATION = "blend50"
 # Split TMDB's merged "Sci-Fi & Fantasy" genre into Sci-Fi, Fantasy, Superhero
 # and Supernatural, using keywords (recommender/subgenres.py).
 USE_SUBGENRES = True
+
+# Taxonomy from series_tags (recommender/taxonomy.py, filled by etl/genres.py).
+# The site always shows the taxonomy genres; these two decide what the engine
+# compares. See the README's evaluation section for why genres stay on TMDB.
+USE_TAXONOMY_GENRES = False  # IMDb-style main genres cut recall@15 by ~16%
+USE_TAXONOMY_SUBGENRES = True

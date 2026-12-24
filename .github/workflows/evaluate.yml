@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       variants:
-        description: "Variants: aggregation[@weights][~nosub], e.g. mean@v1~nosub (original), blend50~nosub, blend50 (current)"
-        default: "blend50~nosub,blend50"
+        description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@v2~sfsplit (before sub-genres), blend50~hybrid (current)"
+        default: "blend50@v2~sfsplit,blend50~hybrid"
 
 jobs:
   evaluate:
@@ -31,7 +31,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean@v1~nosub,blend50~nosub,blend50,blend50@kw40g25' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50@v2~sfsplit,blend50~hybrid' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

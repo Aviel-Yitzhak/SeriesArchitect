@@ -30,6 +30,7 @@ def test_fantasy_and_scifi_no_longer_match_on_genre(monkeypatch):
         features._GENRES_CACHE[tid] = {SCI_FI_FANTASY_GENRE_ID, DRAMA}
         features._SUBGENRES_CACHE[tid] = subs
         features._KEYWORDS_CACHE[(tid, TOP_KEYWORDS_COUNT)] = set()
+    monkeypatch.setattr(features, "taxonomy_enabled", False)
     monkeypatch.setattr(features, "subgenres_enabled", True)
     assert features.calculate_genres_similarity(1, 3) == 1.0
     assert features.calculate_genres_similarity(1, 2) == 1 / 3

@@ -30,8 +30,11 @@ Metrics (higher is better unless noted):
                       (recommender/subgenres.py), so read it alongside recall,
                       which has independent ground truth.
 
-Variant syntax: aggregation[@weights][~nosub], e.g. blend50~nosub (without
-sub-genres) or blend50 (current production).
+Variant syntax: aggregation[@weights][~mode], where mode is tmdb (raw TMDB
+genres), sfsplit (TMDB with Sci-Fi & Fantasy split), hybrid (sfsplit plus
+the sub-genre feature) or empty (IMDb-style main genres and sub-genres),
+e.g. blend50~sfsplit or blend50@sub10~hybrid. The sub-genre feature only
+counts when the weights give it a share (presets sub10, sub15, ...).
 
 Usage:
     python -m series_architect.evaluation.offline --variants mean,top3
@@ -53,11 +56,11 @@ from series_architect.recommender import features
 from series_architect.recommender.features import (
     calculate_weighted_similarity,
     get_series_genres,
-    get_series_subgenres,
+    get_series_tag_subgenres,
     preload_series_data,
 )
 from series_architect.recommender.similarity import aggregate_similarities, diversify_by_taste
-from series_architect.recommender.subgenres import SUBGENRE_NAMES
+from series_architect.recommender.taxonomy import SUBGENRE_BY_SLUG
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +70,9 @@ MIN_GROUP_SIZE = 8  # seed + at least 7 catalog recommendations
 SEED_POOL = 200  # most popular series considered as seeds
 MIXED_PROFILES = 60
 RANDOM_SEED = 7
-SUBGENRE_PROFILES = 6  # per sub-genre
+SUBGENRE_PROFILES = 4  # per sub-genre
 SUBGENRE_LIKES = 9
+SUBGENRE_MIN_SERIES = 15
 
 
 # ---------------------------------------------------------------- data
@@ -110,26 +114,28 @@ def build_groups(catalog: list[int]) -> dict[int, list[int]]:
 
 
 def primary_genre(tmdb_id: int) -> str | None:
-    # Raw TMDB genres, so the test set is the same with and without sub-genres.
-    enabled, features.subgenres_enabled = features.subgenres_enabled, False
+    # Raw TMDB genres, so the test set is the same for every genre model.
+    saved = features.subgenres_enabled, features.taxonomy_enabled
+    features.subgenres_enabled = features.taxonomy_enabled = False
     try:
         genres = sorted(get_series_genres(tmdb_id) or [])
     finally:
-        features.subgenres_enabled = enabled
+        features.subgenres_enabled, features.taxonomy_enabled = saved
     return genres[0] if genres else None
 
 
 def build_subgenre_profiles(catalog: list[int]) -> list[dict]:
-    """Profiles that like only one sub-genre, from series with exactly that one."""
+    """Profiles of 9 likes that share one sub-genre (taxonomy tags)."""
     rng = random.Random(RANDOM_SEED)
     profiles = []
-    for sub, name in SUBGENRE_NAMES.items():
-        pure = [c for c in catalog if get_series_subgenres(c) == {sub}]
-        if len(pure) < SUBGENRE_LIKES + 3:
-            logger.info("Sub-genre %s: only %d pure series, skipped", name, len(pure))
+    for slug, sub in SUBGENRE_BY_SLUG.items():
+        members = [c for c in catalog if slug in get_series_tag_subgenres(c)]
+        if len(members) < SUBGENRE_MIN_SERIES:
             continue
         for _ in range(SUBGENRE_PROFILES):
-            profiles.append({"subgenre": sub, "name": name, "likes": rng.sample(pure, SUBGENRE_LIKES)})
+            profiles.append(
+                {"subgenre": slug, "name": sub.name, "likes": rng.sample(members, SUBGENRE_LIKES)}
+            )
     return profiles
 
 
@@ -167,7 +173,16 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
 
 
 # Alternative feature weights to try (each sums to 1.0)
+_REST = {"year_proximity": 0.08, "origin_country": 0.06, "popularity": 0.03}
+_SMALL = {"content_rating": 0.015, "number_of_seasons": 0.015}
 WEIGHT_PRESETS = {
+    # Production weights before the sub-genre feature (2026-12-24, first round)
+    "v2": {"genres": 0.20, "subgenres": 0.0, "keywords": 0.45, "embedding": 0.15, **_REST, **_SMALL},
+    "sub05": {"genres": 0.20, "subgenres": 0.05, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
+    "sub10": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
+    "sub15": {"genres": 0.15, "subgenres": 0.15, "keywords": 0.35, "embedding": 0.15, **_REST, **_SMALL},
+    "sub20": {"genres": 0.15, "subgenres": 0.20, "keywords": 0.30, "embedding": 0.15, **_REST, **_SMALL},
+    "g25s10": {"genres": 0.25, "subgenres": 0.10, "keywords": 0.35, "embedding": 0.10, **_REST, **_SMALL},
     # The weights before tuning, kept as the baseline: run "mean@v1,blend50"
     "v1": {
         "embedding": 0.30,
@@ -242,16 +257,25 @@ WEIGHT_PRESETS = {
 }
 
 
+GENRE_MODES = {  # suffix -> (taxonomy_enabled, subgenres_enabled, tag_subgenres_enabled)
+    "": (True, True, True),  # IMDb-style main genres + sub-genre feature
+    "hybrid": (False, True, True),  # TMDB genres (Sci-Fi & Fantasy split) + sub-genre feature
+    "sfsplit": (False, True, False),  # TMDB genres, Sci-Fi & Fantasy split (PR #20)
+    "nosub": (False, True, False),  # old name of sfsplit
+    "tmdb": (False, False, False),  # raw TMDB genres
+}
+
+
 class SimilarityCache:
-    def __init__(self, weights=None, subgenres=True):
+    def __init__(self, weights=None, mode=""):
         self.weights = weights
-        self.subgenres = subgenres
+        self.flags = GENRE_MODES[mode]
         self._cache: dict[tuple[int, int], float] = {}
 
     def __call__(self, a: int, b: int) -> float:
         key = (a, b) if a < b else (b, a)
         if key not in self._cache:
-            features.subgenres_enabled = self.subgenres
+            features.taxonomy_enabled, features.subgenres_enabled, features.tag_subgenres_enabled = self.flags
             self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 
@@ -319,11 +343,11 @@ def subgenre_purity(profiles: list[dict], catalog: list[int], sim: SimilarityCac
     by_sub: dict[str, list[float]] = {}
     for p in profiles:
         top = [c for c, _ in rank(p["likes"], catalog, sim, method)[:TOP_N]]
-        share = sum(p["subgenre"] in get_series_subgenres(c) for c in top) / TOP_N
+        share = sum(p["subgenre"] in get_series_tag_subgenres(c) for c in top) / TOP_N
         by_sub.setdefault(p["name"], []).append(share)
-    out = {f"purity {name}": round(sum(v) / len(v), 4) for name, v in by_sub.items()}
     all_shares = [x for v in by_sub.values() for x in v]
-    out["sub-genre purity"] = round(sum(all_shares) / len(all_shares), 4) if all_shares else None
+    out = {"sub-genre purity": round(sum(all_shares) / len(all_shares), 4) if all_shares else None}
+    out.update({f"purity {name}": round(sum(v) / len(v), 4) for name, v in sorted(by_sub.items())})
     return out
 
 
@@ -338,7 +362,7 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="blend50~nosub,blend50")
+    parser.add_argument("--variants", default="blend50@v2~sfsplit,blend50~hybrid")
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
@@ -361,11 +385,11 @@ def main():
     results = []
     for variant in args.variants.split(","):
         variant = variant.strip()
-        spec, _, flag = variant.partition("~")  # e.g. blend50@emb50~nosub
+        spec, _, mode = variant.partition("~")  # e.g. blend50@sub10~tmdb
         method, _, preset = spec.partition("@")
-        key = (preset or None, flag != "nosub")
+        key = (preset or None, mode)
         if key not in sims:
-            sims[key] = SimilarityCache(WEIGHT_PRESETS[key[0]] if key[0] else None, subgenres=key[1])
+            sims[key] = SimilarityCache(WEIGHT_PRESETS[preset] if preset else None, mode=mode)
         started = time.time()
         res = evaluate(profiles, catalog, sims[key], method)
         res.update(subgenre_purity(sub_profiles, catalog, sims[key], method))
