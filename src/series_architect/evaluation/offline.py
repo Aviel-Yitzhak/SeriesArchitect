@@ -46,7 +46,7 @@ from series_architect.recommender.features import (
     get_series_genres,
     preload_series_data,
 )
-from series_architect.recommender.similarity import aggregate_similarities
+from series_architect.recommender.similarity import aggregate_similarities, diversify_by_taste
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +146,13 @@ class SimilarityCache:
 
 
 def rank(likes: list[int], catalog: list[int], sim: SimilarityCache, method: str) -> list[tuple[int, float]]:
+    """Variants: an aggregation (mean, top3, blend50, ...) or taste:<aggregation>:<threshold>."""
+    if method.startswith("taste:"):
+        _, agg, thr = method.split(":")
+        scored = rank(likes, catalog, sim, agg)
+        top = diversify_by_taste(scored, likes, TOP_N, sim, float(thr))
+        top_ids = {c for c, _ in top}
+        return top + [x for x in scored if x[0] not in top_ids]
     liked = set(likes)
     scored = [
         (c, aggregate_similarities([sim(c, like) for like in likes], method))

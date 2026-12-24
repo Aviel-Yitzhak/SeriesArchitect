@@ -170,11 +170,68 @@ def aggregate_similarities(similarities, method=None):
         return sum(similarities) / len(similarities)
     if method == "max":
         return max(similarities)
+    if method.startswith("blend"):
+        # blendNN: NN% top-3 average + the rest plain mean
+        w = int(method[5:]) / 100
+        return w * aggregate_similarities(similarities, "top3") + (1 - w) * (
+            sum(similarities) / len(similarities)
+        )
     if method.startswith("top"):
         k = max(1, int(method[3:]))
         best = sorted(similarities, reverse=True)[:k]
         return sum(best) / len(best)
     raise ValueError(f"Unknown score aggregation: {method}")
+
+
+def group_likes_by_taste(liked_ids, sim_fn, threshold):
+    """
+    Split likes into taste groups: a like joins the first group that has a
+    member at least ``threshold`` similar to it, otherwise starts a new one.
+    """
+    groups = []
+    for like in dict.fromkeys(liked_ids):  # unique, order kept
+        for group in groups:
+            if any(sim_fn(like, other) >= threshold for other in group):
+                group.append(like)
+                break
+        else:
+            groups.append([like])
+    return groups
+
+
+def diversify_by_taste(scored, liked_ids, top_n, sim_fn, threshold=0.45, pool=200):
+    """
+    Re-rank so every taste group in the profile gets its share of the list.
+
+    Each candidate belongs to the group of the like it is most similar to.
+    Groups get slots in proportion to their size (at least one each), filled
+    in score order; any slots left go to the best remaining candidates.
+    """
+    groups = group_likes_by_taste(liked_ids, sim_fn, threshold)
+    if len(groups) < 2:
+        return scored[:top_n]
+    like_group = {like: i for i, g in enumerate(groups) for like in g}
+    unique_likes = list(like_group)
+    queues = [[] for _ in groups]
+    for cid, score in scored[:pool]:
+        nearest = max(unique_likes, key=lambda like: sim_fn(cid, like))
+        queues[like_group[nearest]].append((cid, score))
+
+    total = sum(len(g) for g in groups)
+    quotas = [max(1, round(top_n * len(g) / total)) for g in groups]
+    picked, picked_ids = [], set()
+    for queue, quota in zip(queues, quotas, strict=True):
+        for item in queue[:quota]:
+            picked.append(item)
+            picked_ids.add(item[0])
+    for item in scored:
+        if len(picked) >= top_n:
+            break
+        if item[0] not in picked_ids:
+            picked.append(item)
+            picked_ids.add(item[0])
+    picked.sort(key=lambda x: x[1], reverse=True)
+    return picked[:top_n]
 
 
 def calculate_recommendation_scores(user_profile, candidate_ids, weights=None, aggregation=None):

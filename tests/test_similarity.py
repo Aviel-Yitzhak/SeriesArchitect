@@ -84,3 +84,15 @@ def test_aggregate_similarities_methods():
     assert similarity.aggregate_similarities([], "top3") == 0.0
     with pytest.raises(ValueError):
         similarity.aggregate_similarities(sims, "median")
+
+
+def test_diversify_gives_each_taste_a_share():
+    def sim(a, b):
+        return 0.9 if (a < 100) == (b < 100) else 0.05
+
+    likes = [1, 2, 3, 101]
+    scored = [(i, 1 - i / 1000) for i in range(4, 40)] + [(i, 0.5) for i in range(102, 140)]
+    top = similarity.diversify_by_taste(scored, likes, 8, sim, threshold=0.5)
+    assert len(top) == 8
+    assert any(c > 100 for c, _ in top)  # the minority taste is represented
+    assert sum(c < 100 for c, _ in top) > sum(c > 100 for c, _ in top)
