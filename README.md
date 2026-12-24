@@ -66,6 +66,18 @@ Changes to the algorithm are measured offline before they ship (`python -m serie
 
 **Caveats.** The weights were chosen on the same 137 profiles they are reported on, so the gain is probably somewhat optimistic. TMDB co-watching is a proxy for taste, not a ground truth. A re-ranking that reserves slots for each taste group made lists more varied and better balanced, but lowered recall, so it was not shipped.
 
+**Second round: sub-genres (2026-12-24).** TMDB has one TV genre for science fiction *and* fantasy, and none for superheroes, so on genre Doraemon and Game of Thrones were identical. A test on the live site showed it: a profile of 9 fantasy shows got only 2 fantasy picks out of 15, next to Star Trek and Supergirl. The fix splits "Sci-Fi & Fantasy" into Sci-Fi, Fantasy, Superhero and Supernatural, using TMDB keywords (`superhero`, `dragon`, `space travel`, ...). 117 of the 139 series in that genre get at least one sub-genre; the rest keep the merged genre. A new metric, **sub-genre purity**, uses 18 profiles of 9 likes from a single sub-genre and counts how many of the 15 picks share it.
+
+| Metric (top 15) | Before | After | Change |
+| --- | --- | --- | --- |
+| Sub-genre purity | 47.4% | 81.5% | +34 pts |
+| ...fantasy profiles | 26.7% | 63.3% | |
+| ...superhero profiles | 60.0% | 81.1% | |
+| Recall, all profiles | 35.2% | 35.9% | +2% |
+| nDCG | 0.244 | 0.258 | +6% |
+
+Purity uses the same keyword labels that the fix adds, so it is partly self-confirming; the recall column, whose ground truth is independent, is the check that nothing got worse. Supernatural had only 8 single-sub-genre series, too few for test profiles.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -173,6 +185,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | Algorithm: "Sci-Fi & Fantasy" split into four keyword-based sub-genres; sub-genre purity 47% → 82%. Read-only catalog audit workflow. |
 | 2026-12-24 | Algorithm: offline evaluation added; scoring blends average and top-3 similarity; keywords weighted up, embeddings down. Recall@15 +19%. |
 | 2026-12-18 | Catalog refresh with English overviews; 790 series. |
 | 2026-12-17 | Picks page simplified: no like/dislike buttons and no match label on picks. 15 picks on one screen, at `/picks`. |
