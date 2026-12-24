@@ -33,7 +33,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean,blend50,mean@emb50,blend50@emb50,blend50@kw35,blend50@content,taste:blend50:0.55@emb50' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean,blend50@kw35,blend50@kw45,blend50@kw40g25,blend50@kw35nopop,top3@kw35,blend70@kw35' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
