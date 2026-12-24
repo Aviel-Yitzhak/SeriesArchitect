@@ -30,6 +30,11 @@ Metrics (higher is better unless noted):
                       (recommender/subgenres.py), so read it alongside recall,
                       which has independent ground truth.
 
+A ranking prior can follow: +q<boost>b<penalty> (quality boost, low-binge
+penalty; recommender/quality.py), e.g. blend50~hybrid+q0b0 for none. Without
+it the production values apply. Extra metrics: award winners, low-binge
+series and mean quality in the top N.
+
 Variant syntax: aggregation[@weights][~mode], where mode is tmdb (raw TMDB
 genres), sfsplit (TMDB with Sci-Fi & Fantasy split), hybrid (sfsplit plus
 the sub-genre feature) or empty (IMDb-style main genres and sub-genres),
@@ -52,7 +57,7 @@ import requests
 
 from series_architect.db import fetch_all
 from series_architect.etl.tmdb import tmdb_headers
-from series_architect.recommender import features
+from series_architect.recommender import features, quality
 from series_architect.recommender.features import (
     calculate_weighted_similarity,
     get_series_genres,
@@ -280,17 +285,22 @@ class SimilarityCache:
         return self._cache[key]
 
 
-def rank(likes: list[int], catalog: list[int], sim: SimilarityCache, method: str) -> list[tuple[int, float]]:
-    """Variants: an aggregation (mean, top3, blend50, ...) or taste:<aggregation>:<threshold>."""
+def rank(
+    likes: list[int], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None)
+) -> list[tuple[int, float]]:
+    """Variants: an aggregation (mean, top3, blend50, ...) or taste:<aggregation>:<threshold>.
+
+    ``prior`` is (quality boost, low-binge penalty); None means the production value.
+    """
     if method.startswith("taste:"):
         _, agg, thr = method.split(":")
-        scored = rank(likes, catalog, sim, agg)
+        scored = rank(likes, catalog, sim, agg, prior)
         top = diversify_by_taste(scored, likes, TOP_N, sim, float(thr))
         top_ids = {c for c, _ in top}
         return top + [x for x in scored if x[0] not in top_ids]
     liked = set(likes)
     scored = [
-        (c, aggregate_similarities([sim(c, like) for like in likes], method))
+        (c, aggregate_similarities([sim(c, like) for like in likes], method) * quality.prior(c, *prior))
         for c in catalog
         if c not in liked
     ]
@@ -298,14 +308,20 @@ def rank(likes: list[int], catalog: list[int], sim: SimilarityCache, method: str
     return scored
 
 
-def evaluate(profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str) -> dict:
+def evaluate(
+    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None)
+) -> dict:
     recalls, hits, ndcgs, spreads, list_sims, balanced = [], [], [], [], [], []
+    awarded, low_binge, qualities = [], [], []
     seen = set()
     by_kind = {"single": [], "mixed": []}
     for p in profiles:
-        ranked = rank(p["likes"], catalog, sim, method)
+        ranked = rank(p["likes"], catalog, sim, method, prior)
         top = [c for c, _ in ranked[:TOP_N]]
         seen.update(top)
+        awarded.append(sum(quality.get(c)[2] > 0 for c in top) / TOP_N)
+        low_binge.append(sum(quality.get(c)[1] for c in top) / TOP_N)
+        qualities.append(sum(quality.get(c)[0] for c in top) / TOP_N)
         all_targets = {t for group in p["targets"] for t in group}
         found = [c for c in top if c in all_targets]
         recall = len(found) / len(all_targets)
@@ -336,19 +352,32 @@ def evaluate(profiles: list[dict], catalog: list[int], sim: SimilarityCache, met
         "list similarity (lower=varied)": avg(list_sims),
         "coverage": round(len(seen) / len(catalog), 4),
         "score spread": avg(spreads),
+        "award winners in top N": avg(awarded),
+        "low-binge in top N": avg(low_binge),
+        "mean quality in top N": avg(qualities),
     }
 
 
-def subgenre_purity(profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str) -> dict:
+def subgenre_purity(
+    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None)
+) -> dict:
     by_sub: dict[str, list[float]] = {}
     for p in profiles:
-        top = [c for c, _ in rank(p["likes"], catalog, sim, method)[:TOP_N]]
+        top = [c for c, _ in rank(p["likes"], catalog, sim, method, prior)[:TOP_N]]
         share = sum(p["subgenre"] in get_series_tag_subgenres(c) for c in top) / TOP_N
         by_sub.setdefault(p["name"], []).append(share)
     all_shares = [x for v in by_sub.values() for x in v]
     out = {"sub-genre purity": round(sum(all_shares) / len(all_shares), 4) if all_shares else None}
     out.update({f"purity {name}": round(sum(v) / len(v), 4) for name, v in sorted(by_sub.items())})
     return out
+
+
+def _parse_prior(spec: str) -> tuple[float | None, float | None]:
+    """'q0.1b0.15' -> (0.1, 0.15); '' -> production values; 'q0b0' -> no prior."""
+    if not spec:
+        return None, None
+    q, _, b = spec.lstrip("q").partition("b")
+    return float(q or 0), float(b or 0)
 
 
 def to_markdown(results: list[dict]) -> str:
@@ -362,7 +391,7 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="blend50@v2~sfsplit,blend50~hybrid")
+    parser.add_argument("--variants", default="blend50~hybrid+q0b0,blend50~hybrid")
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
@@ -385,15 +414,17 @@ def main():
     results = []
     for variant in args.variants.split(","):
         variant = variant.strip()
+        variant, _, prior_spec = variant.partition("+")  # e.g. blend50~hybrid+q0.1b0.15
+        prior = _parse_prior(prior_spec)
         spec, _, mode = variant.partition("~")  # e.g. blend50@sub10~tmdb
         method, _, preset = spec.partition("@")
         key = (preset or None, mode)
         if key not in sims:
             sims[key] = SimilarityCache(WEIGHT_PRESETS[preset] if preset else None, mode=mode)
         started = time.time()
-        res = evaluate(profiles, catalog, sims[key], method)
-        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method))
-        res["variant"] = variant
+        res = evaluate(profiles, catalog, sims[key], method, prior)
+        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior))
+        res["variant"] = variant + (f"+{prior_spec}" if prior_spec else "")
         results.append(res)
         logger.info("%s done in %.0fs", variant, time.time() - started)
 

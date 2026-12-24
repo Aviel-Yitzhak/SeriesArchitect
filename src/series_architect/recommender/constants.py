@@ -123,3 +123,10 @@ USE_SUBGENRES = True
 # compares. See the README's evaluation section for why genres stay on TMDB.
 USE_TAXONOMY_GENRES = False  # IMDb-style main genres cut recall@15 by ~16%
 USE_TAXONOMY_SUBGENRES = True
+
+# Ranking prior applied after similarity (recommender/quality.py):
+#   score * (1 + QUALITY_BOOST * quality_score) * (1 - LOW_BINGE_PENALTY if low_binge)
+# quality_score in [0, 1] blends a vote-weighted IMDb rating and awards
+# (etl/quality.py). Small on purpose: similarity decides, quality breaks ties.
+QUALITY_BOOST = 0.10
+LOW_BINGE_PENALTY = 0.15

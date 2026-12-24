@@ -156,3 +156,15 @@ def test_rate_page_lists_taxonomy_genres(client, monkeypatch):
     response = client.get("/rate")
     assert b">Fantasy<" in response.data
     assert b"Sci-Fi &amp; Fantasy" not in response.data
+
+
+def test_landing_shows_the_hero_series_in_order(client, monkeypatch):
+    def fake(query, params=None):
+        if "COUNT" in query:
+            return [(794,)]
+        return [(1438, "/wire.jpg"), (1399, "/got.jpg")]
+
+    monkeypatch.setattr(routes.db, "fetch_all", fake)
+    html = client.get("/").data.decode()
+    assert html.index("/got.jpg") < html.index("/wire.jpg")
+    assert html.count('class="poster"') == 6

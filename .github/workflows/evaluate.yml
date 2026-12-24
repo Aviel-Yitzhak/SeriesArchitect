@@ -5,11 +5,13 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
+  push:
+    branches: [feat/quality-binge]
   workflow_dispatch:
     inputs:
       variants:
-        description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@v2~sfsplit (before sub-genres), blend50~hybrid (current)"
-        default: "blend50@v2~sfsplit,blend50~hybrid"
+        description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@v2~sfsplit (before sub-genres), blend50~hybrid (current); +q<boost>b<penalty> sets the ranking prior, +q0b0 = none"
+        default: "blend50~hybrid+q0b0,blend50~hybrid"
 
 jobs:
   evaluate:
@@ -31,7 +33,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50@v2~sfsplit,blend50~hybrid' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid+q0b0,blend50~hybrid+q0.05b0.1,blend50~hybrid+q0.1b0.15,blend50~hybrid+q0.15b0.15,blend50~hybrid+q0.2b0.2,blend50~hybrid+q0.1b0.3,blend50~hybrid+q0.3b0.3' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

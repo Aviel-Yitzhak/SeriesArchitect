@@ -12,8 +12,6 @@ on:
         description: "Report only, do not write series_tags"
         type: boolean
         default: false
-  push:
-    branches: [feat/quality-binge]
 
 jobs:
   enrich:

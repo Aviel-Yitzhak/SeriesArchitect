@@ -12,6 +12,7 @@ from math import log10
 import numpy as np
 
 from series_architect.db import fetch_all as fetch_query
+from series_architect.recommender import quality
 from series_architect.recommender.constants import (
     DECADE_DIFF_MAX,
     FEATURE_WEIGHTS,
@@ -65,6 +66,7 @@ def clear_cache():
     _KEYWORDS_CACHE = {}
     _SUBGENRES_CACHE = {}
     _TAGS_CACHE = {}
+    quality.clear_cache()
     _cache_loaded_at = time.monotonic()
 
 
@@ -140,6 +142,9 @@ def preload_series_data(tmdb_ids):
 
     # 5. Main genres and sub-genres from the taxonomy (etl/genres.py)
     _load_tags(ids_to_fetch)
+
+    # 6. Quality prior (etl/quality.py)
+    quality.preload(ids_to_fetch)
 
 
 def _load_tags(tmdb_ids):
