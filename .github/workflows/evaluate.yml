@@ -5,6 +5,8 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
+  push:
+    branches: [feat/eval-and-topk]  # TEMP: lets the PR run it before merge
   workflow_dispatch:
     inputs:
       variants:
@@ -31,7 +33,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'mean,top2,top3,max' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
