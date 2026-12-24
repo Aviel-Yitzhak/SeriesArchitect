@@ -5,6 +5,8 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
+  push:
+    branches: [feat/genre-taxonomy]
   workflow_dispatch:
     inputs:
       variants:

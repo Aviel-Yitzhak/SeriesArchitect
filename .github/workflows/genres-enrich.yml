@@ -11,8 +11,6 @@ on:
         description: "Report only, do not write series_tags"
         type: boolean
         default: false
-  push:
-    branches: [feat/genre-taxonomy]
 
 jobs:
   enrich:
