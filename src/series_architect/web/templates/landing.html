@@ -32,7 +32,8 @@
                 <p class="hero-note">{{ catalog_size }} series in English, Hebrew, Spanish and Japanese</p>
             </div>
             <div class="hero-art" id="hero-art" aria-hidden="true">
-                {% for _ in range(6) %}<div class="poster"></div>{% endfor %}
+                {% for src in hero_posters %}<div class="poster"><img src="{{ src }}" alt=""></div>{% endfor %}
+                {% for _ in range(6 - hero_posters|length) %}<div class="poster"></div>{% endfor %}
             </div>
         </div>
     </main>
@@ -49,19 +50,21 @@
         document.querySelectorAll('[data-cta]').forEach(function (a) {
             a.addEventListener('click', function () { track('landing_cta_clicked', { placement: a.dataset.cta }); });
         });
-        // Decorate the hero with real posters of the most popular series.
-        fetch('/api/get-series', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                var withPosters = (data.series || []).filter(function (s) { return s.poster; }).slice(0, 6);
-                var tiles = document.querySelectorAll('#hero-art .poster');
-                withPosters.forEach(function (s, i) {
-                    var img = document.createElement('img');
-                    img.src = s.poster; img.alt = ''; img.loading = 'lazy';
-                    tiles[i].appendChild(img);
-                });
-            })
-            .catch(function () {});
+        // Fallback when the server could not load the hero posters.
+        if (!document.querySelector('#hero-art img')) {
+            fetch('/api/get-series', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var withPosters = (data.series || []).filter(function (s) { return s.poster; }).slice(0, 6);
+                    var tiles = document.querySelectorAll('#hero-art .poster');
+                    withPosters.forEach(function (s, i) {
+                        var img = document.createElement('img');
+                        img.src = s.poster; img.alt = ''; img.loading = 'lazy';
+                        tiles[i].appendChild(img);
+                    });
+                })
+                .catch(function () {});
+        }
     </script>
 </body>
 </html>

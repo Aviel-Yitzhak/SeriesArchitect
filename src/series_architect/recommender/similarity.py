@@ -7,6 +7,7 @@ Handles like/dislike logic and exclusion filtering.
 
 import logging
 
+from series_architect.recommender import quality
 from series_architect.recommender.constants import (
     DISLIKE_EXCLUSION_THRESHOLD,
     MIN_LIKES,
@@ -242,7 +243,8 @@ def calculate_recommendation_scores(user_profile, candidate_ids, weights=None, a
     1. For each candidate, calculate similarity to every liked series
        (anchors are included twice, giving them more weight)
     2. Combine those similarities with ``aggregate_similarities``
-    3. Sort by score descending
+    3. Multiply by the quality / binge-ability prior (recommender/quality.py)
+    4. Sort by score descending
 
     Args:
         user_profile: User profile dict from build_user_profile()
@@ -271,7 +273,8 @@ def calculate_recommendation_scores(user_profile, candidate_ids, weights=None, a
             sim = calculate_weighted_similarity(candidate_id, liked_id, weights)
             similarities.append(sim)
 
-        scores.append((candidate_id, aggregate_similarities(similarities, aggregation)))
+        score = aggregate_similarities(similarities, aggregation) * quality.prior(candidate_id)
+        scores.append((candidate_id, score))
 
     # Sort by score descending
     scores.sort(key=lambda x: x[1], reverse=True)

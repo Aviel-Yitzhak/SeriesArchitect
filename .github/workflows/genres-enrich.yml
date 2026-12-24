@@ -1,7 +1,8 @@
-name: Genre enrichment
+name: Genre and quality enrichment
 
-# Adds IMDb main genres and sub-genres to every series (etl/genres.py) and
-# writes them to series_tags. IMDb data: https://datasets.imdbws.com,
+# Adds IMDb main genres and sub-genres to every series (etl/genres.py, writes
+# series_tags), then IMDb ratings, Wikidata awards, quality_score and
+# low_binge (etl/quality.py). IMDb data: https://datasets.imdbws.com,
 # personal and non-commercial use. Run after a catalog refresh.
 
 on:
@@ -30,9 +31,16 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -e ".[embeddings]"
-      - name: Download IMDb title.basics
-        run: curl -sSfL -o title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+      - name: Download IMDb datasets
+        run: |
+          curl -sSfL -o title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+          curl -sSfL -o title.ratings.tsv.gz https://datasets.imdbws.com/title.ratings.tsv.gz
       - name: Enrich
         run: |
           python -m series_architect.etl.genres --imdb-basics title.basics.tsv.gz ${{ inputs.dry_run && '--dry-run' || '' }} | tee genres.log
           sed -n '/=== GENRES REPORT ===/,/=== END GENRES REPORT ===/p' genres.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
+      - name: Quality and binge-ability
+        if: ${{ !inputs.dry_run }}
+        run: |
+          python -m series_architect.etl.quality --imdb-ratings title.ratings.tsv.gz | tee quality.log
+          sed -n '/=== QUALITY REPORT ===/,/=== END QUALITY REPORT ===/p' quality.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"

@@ -87,5 +87,11 @@ jobs:
       - name: Genres and sub-genres (IMDb + taxonomy)
         run: |
           curl -sSfL -o title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+          curl -sSfL -o title.ratings.tsv.gz https://datasets.imdbws.com/title.ratings.tsv.gz
           python -m series_architect.etl.genres --imdb-basics title.basics.tsv.gz | tee genres.log
           sed -n '/=== GENRES REPORT ===/,/=== END GENRES REPORT ===/p' genres.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Quality and binge-ability (IMDb ratings, Wikidata awards)
+        run: |
+          python -m series_architect.etl.quality --imdb-ratings title.ratings.tsv.gz | tee quality.log
+          sed -n '/=== QUALITY REPORT ===/,/=== END QUALITY REPORT ===/p' quality.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"

@@ -60,7 +60,24 @@ def landing():
         logger.exception("Landing: could not count the catalog")
         catalog_size = None
     label = f"{catalog_size:,}" if catalog_size else "Hundreds of"
-    return render_template("landing.html", catalog_size=label)
+    return render_template("landing.html", catalog_size=label, hero_posters=_hero_posters())
+
+
+# Landing page posters: six of the most acclaimed series of all time.
+# Game of Thrones, Lost, The Sopranos, Succession, Breaking Bad, The Wire
+HERO_SERIES = (1399, 4607, 1398, 76331, 1396, 1438)
+
+
+def _hero_posters() -> list[str]:
+    try:
+        rows = db.fetch_all(
+            "SELECT tmdb_id, poster_path FROM series WHERE tmdb_id = ANY(%s)", (list(HERO_SERIES),)
+        )
+    except Exception:
+        logger.exception("Landing: could not load hero posters")
+        return []
+    paths = {tid: path for tid, path in rows if path}
+    return [f"{POSTER_BASE_URL}{paths[t]}" for t in HERO_SERIES if t in paths]
 
 
 @bp.route("/how-it-works")
@@ -84,9 +101,30 @@ def recommendations_page():
     return render_template("recommendations.html")
 
 
+# Rating page order: well-known first (log popularity), lifted by quality
+# (ratings and awards), with talk / news / kids / reality shows further down.
+# They stay on the page; filters still find them. See recommender/quality.py.
+RATING_PAGE_ORDER = (
+    "ln(COALESCE(popularity, 0) + 1) * (1 + 0.5 * COALESCE(quality_score, 0))"
+    " * (CASE WHEN low_binge THEN 0.5 ELSE 1 END) DESC"
+)
+
+
+def _series_for_rating(series_ids: list[int]) -> list[tuple]:
+    query = (
+        "SELECT tmdb_id, title_en, poster_path, original_language "
+        "FROM series WHERE tmdb_id = ANY(%s) ORDER BY "
+    )
+    try:
+        return db.fetch_all(query + RATING_PAGE_ORDER, (series_ids,))
+    except Exception:  # quality columns not there yet
+        logger.warning("Rating order by quality unavailable; using popularity")
+        return db.fetch_all(query + "popularity DESC", (series_ids,))
+
+
 @bp.route("/api/get-series", methods=["POST"])
 def get_series():
-    """Series matching the sidebar filters, most popular first."""
+    """Series matching the sidebar filters, best known and most binge-able first."""
     data = request.get_json(silent=True) or {}
     filters = parse_filters(data)
 
@@ -95,15 +133,7 @@ def get_series():
         if not series_ids:
             return jsonify({"series": []})
 
-        rows = db.fetch_all(
-            """
-            SELECT tmdb_id, title_en, poster_path, original_language
-            FROM series
-            WHERE tmdb_id = ANY(%s)
-            ORDER BY popularity DESC
-            """,
-            (series_ids,),
-        )
+        rows = _series_for_rating(series_ids)
     except Exception:
         logger.exception("Failed to fetch series for filters %s", filters)
         return jsonify({"series": [], "error": "Could not load series"}), 500
