@@ -18,7 +18,8 @@ from series_architect.recommender.constants import (
     SEASONS_DIFF_MAX,
     TOP_KEYWORDS_COUNT,
     USE_SUBGENRES,
-    USE_TAXONOMY,
+    USE_TAXONOMY_GENRES,
+    USE_TAXONOMY_SUBGENRES,
 )
 from series_architect.recommender.subgenres import (
     ALL_SUBGENRE_KEYWORDS,
@@ -42,11 +43,13 @@ _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
 
 # Switches for the offline eval (compare genre models on the same data):
-#   taxonomy_enabled  IMDb-style main genres + sub-genres from series_tags
-#   subgenres_enabled TMDB genres with Sci-Fi & Fantasy split (used when the
-#                     taxonomy is off)
-taxonomy_enabled = USE_TAXONOMY
+#   taxonomy_enabled      genre feature uses IMDb-style main genres (series_tags)
+#   subgenres_enabled     genre feature uses TMDB genres with Sci-Fi & Fantasy
+#                         split (when taxonomy_enabled is off)
+#   tag_subgenres_enabled the sub-genre feature uses taxonomy sub-genres
+taxonomy_enabled = USE_TAXONOMY_GENRES
 subgenres_enabled = USE_SUBGENRES
+tag_subgenres_enabled = USE_TAXONOMY_SUBGENRES
 
 # The catalog is refreshed weekly from TMDB. Without an expiry a long-running
 # server would keep serving the data it loaded at startup.
@@ -253,8 +256,8 @@ def get_series_tag_subgenres(tmdb_id):
 
 
 def calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b):
-    """Jaccard over taxonomy sub-genres; 0 when the taxonomy is off."""
-    if not taxonomy_enabled:
+    """Jaccard over taxonomy sub-genres; 0 when switched off."""
+    if not tag_subgenres_enabled:
         return 0.0
     return jaccard_similarity(get_series_tag_subgenres(tmdb_id_a), get_series_tag_subgenres(tmdb_id_b))
 

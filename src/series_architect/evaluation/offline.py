@@ -31,8 +31,10 @@ Metrics (higher is better unless noted):
                       which has independent ground truth.
 
 Variant syntax: aggregation[@weights][~mode], where mode is tmdb (raw TMDB
-genres), sfsplit (TMDB with Sci-Fi & Fantasy split) or empty (IMDb-style
-genres and sub-genres), e.g. blend50~sfsplit or blend50@sub10.
+genres), sfsplit (TMDB with Sci-Fi & Fantasy split), hybrid (sfsplit plus
+the sub-genre feature) or empty (IMDb-style main genres and sub-genres),
+e.g. blend50~sfsplit or blend50@sub10~hybrid. The sub-genre feature only
+counts when the weights give it a share (presets sub10, sub15, ...).
 
 Usage:
     python -m series_architect.evaluation.offline --variants mean,top3
@@ -174,6 +176,7 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
 _REST = {"year_proximity": 0.08, "origin_country": 0.06, "popularity": 0.03}
 _SMALL = {"content_rating": 0.015, "number_of_seasons": 0.015}
 WEIGHT_PRESETS = {
+    "sub05": {"genres": 0.20, "subgenres": 0.05, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     "sub10": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     "sub15": {"genres": 0.15, "subgenres": 0.15, "keywords": 0.35, "embedding": 0.15, **_REST, **_SMALL},
     "sub20": {"genres": 0.15, "subgenres": 0.20, "keywords": 0.30, "embedding": 0.15, **_REST, **_SMALL},
@@ -252,11 +255,12 @@ WEIGHT_PRESETS = {
 }
 
 
-GENRE_MODES = {  # variant suffix -> (taxonomy_enabled, subgenres_enabled)
-    "": (True, True),  # IMDb-style genres + sub-genres (current)
-    "sfsplit": (False, True),  # TMDB genres, Sci-Fi & Fantasy split (PR #20)
-    "nosub": (False, True),  # old name of sfsplit, kept for older commands
-    "tmdb": (False, False),  # raw TMDB genres
+GENRE_MODES = {  # suffix -> (taxonomy_enabled, subgenres_enabled, tag_subgenres_enabled)
+    "": (True, True, True),  # IMDb-style main genres + sub-genre feature
+    "hybrid": (False, True, True),  # TMDB genres (Sci-Fi & Fantasy split) + sub-genre feature
+    "sfsplit": (False, True, False),  # TMDB genres, Sci-Fi & Fantasy split (PR #20)
+    "nosub": (False, True, False),  # old name of sfsplit
+    "tmdb": (False, False, False),  # raw TMDB genres
 }
 
 
@@ -269,7 +273,7 @@ class SimilarityCache:
     def __call__(self, a: int, b: int) -> float:
         key = (a, b) if a < b else (b, a)
         if key not in self._cache:
-            features.taxonomy_enabled, features.subgenres_enabled = self.flags
+            features.taxonomy_enabled, features.subgenres_enabled, features.tag_subgenres_enabled = self.flags
             self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 

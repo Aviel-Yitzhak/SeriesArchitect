@@ -116,7 +116,8 @@ SCORE_AGGREGATION = "blend50"
 # and Supernatural, using keywords (recommender/subgenres.py).
 USE_SUBGENRES = True
 
-# IMDb-style main genres and sub-genres from series_tags (recommender/
-# taxonomy.py, filled by etl/genres.py). Falls back to TMDB genres for series
-# without tags.
-USE_TAXONOMY = True
+# Taxonomy from series_tags (recommender/taxonomy.py, filled by etl/genres.py).
+# The site always shows the taxonomy genres; these two decide what the engine
+# compares. See the README's evaluation section for why genres stay on TMDB.
+USE_TAXONOMY_GENRES = True
+USE_TAXONOMY_SUBGENRES = True
