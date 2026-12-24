@@ -272,10 +272,11 @@ def main():
     for variant in args.variants.split(","):
         variant = variant.strip()
         method, _, preset = variant.partition("@")  # e.g. blend50@emb50
-        if preset not in sims:
-            sims[preset] = SimilarityCache(WEIGHT_PRESETS[preset])
+        key = preset or None
+        if key not in sims:
+            sims[key] = SimilarityCache(WEIGHT_PRESETS[key])
         started = time.time()
-        res = evaluate(profiles, catalog, sims[preset or None] if preset else sims[None], method)
+        res = evaluate(profiles, catalog, sims[key], method)
         res["variant"] = variant
         results.append(res)
         logger.info("%s done in %.0fs", variant, time.time() - started)
