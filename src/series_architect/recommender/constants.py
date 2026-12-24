@@ -110,3 +110,7 @@ LANGUAGE_NAMES = {
 #           matches part of a varied taste is not diluted by the rest
 #   "blend50": half of each; best in the offline evaluation
 SCORE_AGGREGATION = "blend50"
+
+# Split TMDB's merged "Sci-Fi & Fantasy" genre into Sci-Fi, Fantasy, Superhero
+# and Supernatural, using keywords (recommender/subgenres.py).
+USE_SUBGENRES = True

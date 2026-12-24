@@ -17,6 +17,13 @@ from series_architect.recommender.constants import (
     FEATURE_WEIGHTS,
     SEASONS_DIFF_MAX,
     TOP_KEYWORDS_COUNT,
+    USE_SUBGENRES,
+)
+from series_architect.recommender.subgenres import (
+    ALL_SUBGENRE_KEYWORDS,
+    SCI_FI_FANTASY_GENRE_ID,
+    expand_genres,
+    subgenres_from_keywords,
 )
 
 logger = logging.getLogger(__name__)
@@ -28,6 +35,10 @@ logger = logging.getLogger(__name__)
 _SERIES_CACHE = {}
 _GENRES_CACHE = {}
 _KEYWORDS_CACHE = {}
+_SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
+
+# Can be switched off to compare with and without sub-genres (offline eval).
+subgenres_enabled = USE_SUBGENRES
 
 # The catalog is refreshed weekly from TMDB. Without an expiry a long-running
 # server would keep serving the data it loaded at startup.
@@ -37,10 +48,11 @@ _cache_loaded_at = time.monotonic()
 
 def clear_cache():
     """Clear all caches (useful for testing)."""
-    global _SERIES_CACHE, _GENRES_CACHE, _KEYWORDS_CACHE, _cache_loaded_at
+    global _SERIES_CACHE, _GENRES_CACHE, _KEYWORDS_CACHE, _SUBGENRES_CACHE, _cache_loaded_at
     _SERIES_CACHE = {}
     _GENRES_CACHE = {}
     _KEYWORDS_CACHE = {}
+    _SUBGENRES_CACHE = {}
     _cache_loaded_at = time.monotonic()
 
 
@@ -107,6 +119,27 @@ def preload_series_data(tmdb_ids):
             list(keywords_map.get(tid, set()))[:TOP_KEYWORDS_COUNT]
         )
 
+    # 4. Sub-genres for the merged "Sci-Fi & Fantasy" genre, from all keywords
+    sf_ids = [tid for tid in ids_to_fetch if SCI_FI_FANTASY_GENRE_ID in _GENRES_CACHE[tid]]
+    for tid in sf_ids:
+        _SUBGENRES_CACHE[tid] = set()
+    if sf_ids:
+        _load_subgenres(sf_ids)
+
+
+def _load_subgenres(tmdb_ids):
+    placeholders = ",".join(["%s"] * len(tmdb_ids))
+    query = f"""
+        SELECT sk.tmdb_id, k.name
+        FROM series_keywords sk JOIN keywords k ON k.keyword_id = sk.keyword_id
+        WHERE sk.tmdb_id IN ({placeholders}) AND lower(k.name) = ANY(%s)
+    """
+    names = {}
+    for tid, name in fetch_query(query, (*tmdb_ids, list(ALL_SUBGENRE_KEYWORDS))):
+        names.setdefault(tid, []).append(name)
+    for tid in tmdb_ids:
+        _SUBGENRES_CACHE[tid] = subgenres_from_keywords(names.get(tid, []))
+
 
 # =====================================
 # Data Fetching Functions
@@ -164,22 +197,31 @@ def get_series_data(tmdb_id):
 
 def get_series_genres(tmdb_id):
     """
-    Get list of genre_ids for a series.
-    Uses caching.
+    Genre ids for a series, with "Sci-Fi & Fantasy" replaced by its
+    sub-genres when they are known and enabled. Uses caching.
 
     Returns:
         set: Set of genre_ids
     """
-    if tmdb_id in _GENRES_CACHE:
-        return _GENRES_CACHE[tmdb_id]
+    if tmdb_id not in _GENRES_CACHE:
+        query = "SELECT genre_id FROM series_genres WHERE tmdb_id = %s"
+        _GENRES_CACHE[tmdb_id] = set(row[0] for row in fetch_query(query, (tmdb_id,)))
+    genres = _GENRES_CACHE[tmdb_id]
+    if not subgenres_enabled or SCI_FI_FANTASY_GENRE_ID not in genres:
+        return genres
+    if tmdb_id not in _SUBGENRES_CACHE:
+        _load_subgenres([tmdb_id])
+    return expand_genres(genres, _SUBGENRES_CACHE[tmdb_id])
 
-    query = "SELECT genre_id FROM series_genres WHERE tmdb_id = %s"
-    results = fetch_query(query, (tmdb_id,))
 
-    genres = set(row[0] for row in results)
-    _GENRES_CACHE[tmdb_id] = genres
-
-    return genres
+def get_series_subgenres(tmdb_id):
+    """Sub-genre ids of a "Sci-Fi & Fantasy" series (empty for others)."""
+    genres = _GENRES_CACHE.get(tmdb_id)
+    if genres is None or SCI_FI_FANTASY_GENRE_ID not in genres:
+        return set()
+    if tmdb_id not in _SUBGENRES_CACHE:
+        _load_subgenres([tmdb_id])
+    return _SUBGENRES_CACHE[tmdb_id]
 
 
 def get_series_keywords(tmdb_id, top_n=None):
