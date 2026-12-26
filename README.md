@@ -252,6 +252,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | Picks: a trophy on the poster of every series that won a prestigious TV award (Primetime Emmy, Golden Globe, BAFTA TV, International Emmy, Peabody, Israeli TV Academy), and "Won 4 Emmys · 1 Golden Globe" in its description. Data from Wikidata. |
 | 2026-12-26 | Catalog: IMDb's 1,000 most-voted series and the best-known Hebrew series added (was 30% of IMDb's top 1,000); "Other" language filter. |
 | 2026-12-26 | Algorithm: fixed embedding (never loaded) and keyword (10 arbitrary keywords) bugs; added co-watch signal (TMDB recommendations, 35%), proportional variety cap, quality boost up to +50%. |
 | 2026-12-24 | Ranking: quality boost (IMDb rating + Wikidata awards, up to +15%) and low-binge penalty (talk, news, kids, reality; -15%) on picks and the rating page. Landing shows six all-time great series. |

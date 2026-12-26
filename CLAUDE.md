@@ -4,7 +4,7 @@ Context for AI coding sessions. Keep it current. The owner (Aviel) reviews every
 
 ## What this is and why
 
-Series Architect recommends TV series for viewers in Israel. The visitor likes 10 shows they know and gets 15 picks. The catalog has 794 series in English, Hebrew, Spanish and Japanese.
+Series Architect recommends TV series for viewers in Israel. The visitor likes 10 shows they know and gets 15 picks. The catalog has 1,560 series in English, Hebrew, Spanish and Japanese.
 
 Aviel is a final-year Information Systems Engineering student applying for **Junior PM roles**, interviewing in about 2–3 months. The project is his PM portfolio piece, so the story matters as much as the code. A good change is one where we can say what problem it solves, how we measure it, and what we traded off.
 
@@ -109,6 +109,8 @@ If you rename an event, update the dashboard too.
 8. **Quality prior** (README, fourth round). `series.quality_score` = half a Bayesian IMDb rating (prior 5,000 votes) and half log awards (Wikidata P166 wins + 0.25 × P1411 nominations). `low_binge` = Talk-Show / News / Reality-TV / Game-Show, kids cartoons, TMDB Kids. Eval suffix `+q<boost>b<penalty>` (`+q0b0` = none); new metrics: award winners, low-binge share and mean quality in the top N. Awards are thin for Hebrew series (9 of 292). The catalog includes award-show broadcasts (Golden Globe Awards, AVN Awards) that should probably be removed.
 
 9. **Fifth round (2026-12-26).** Fixed: preload did not select `embedding` (signal was always 0); keywords used 10 arbitrary ids (now IDF over all). Added co-watch (`series_recs`, `calculate_cowatch_similarity`), proportional caps. Eval: seeds' own TMDB lists are blocked (`EVAL_BLOCKED`), but recall is still inflated by co-watch, so read the showcase profiles (`docs/eval/showcase.json`) and `python -m series_architect.evaluation.diagnose`. Flags: `!kwtop10`, `!embzero`, `!embhalf`, `!pcap`, `!cap<N>`; preset `v3` = weights before co-watch. Broad profiles (20 likes) exist but only ~10 get built; raise the attempt count if needed.
+
+10. **Award badges.** `series.major_awards` (jsonb, e.g. {"Emmy": 4, "Golden Globe": 1}) counts Wikidata P166 wins whose award label starts with a prestigious family (`MAJOR_AWARDS` in etl/quality.py; Daytime Emmys and genre awards excluded). The picks screen shows a trophy on the poster and a "Won ..." line in the top pick and the details modal; nothing shows when the column is empty.
 
 ## How to work here
 
