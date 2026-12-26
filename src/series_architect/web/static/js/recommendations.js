@@ -31,6 +31,34 @@ function metaLine(series) {
     return [labels.join(' · '), yearOf(series)].filter(Boolean).join(' · ');
 }
 
+// Prestigious award wins from Wikidata, e.g. "4 Emmys · 1 Golden Globe".
+function awardsText(series) {
+    const awards = series.awards || {};
+    return Object.entries(awards)
+        .map(([name, n]) => `${n} ${name}${n > 1 ? 's' : ''}`)
+        .join(' · ');
+}
+
+function awardBadge(series) {
+    const text = awardsText(series);
+    if (!text) return null;
+    const badge = document.createElement('span');
+    badge.className = 'award-badge';
+    badge.textContent = '\u{1F3C6}';
+    badge.title = `Won ${text}`;
+    badge.setAttribute('aria-label', `Award winner: ${text}`);
+    return badge;
+}
+
+function awardLine(series) {
+    const text = awardsText(series);
+    if (!text) return null;
+    const line = document.createElement('p');
+    line.className = 'award-line';
+    line.textContent = `\u{1F3C6} Won ${text}`;
+    return line;
+}
+
 function poster(series) {
     const el = document.createElement('div');
     el.className = 'poster';
@@ -111,6 +139,8 @@ function renderTopPick(series) {
     posterBtn.className = 'top-pick-poster';
     posterBtn.setAttribute('aria-label', `Details: ${titleOf(series)}`);
     posterBtn.appendChild(poster(series));
+    const topBadge = awardBadge(series);
+    if (topBadge) posterBtn.appendChild(topBadge);
     posterBtn.addEventListener('click', () => openModal(series));
 
     const body = document.createElement('div');
@@ -143,7 +173,7 @@ function renderTopPick(series) {
     details.addEventListener('click', () => openModal(series));
     actions.appendChild(details);
 
-    body.append(head, h2, overview, actions);
+    body.append(...[head, h2, awardLine(series), overview, actions].filter(Boolean));
     section.append(posterBtn, body);
 }
 
@@ -157,6 +187,8 @@ function createCard(series, index) {
     open.className = 'poster-btn';
     open.setAttribute('aria-label', `Details: ${titleOf(series)}`);
     open.appendChild(poster(series));
+    const badge = awardBadge(series);
+    if (badge) open.appendChild(badge);
     open.addEventListener('click', () => openModal(series));
 
     const title = document.createElement('p');
@@ -214,6 +246,10 @@ function openModal(series) {
     }));
 
     document.getElementById('modal-overview').textContent = series.overview || 'No summary available yet.';
+    const awardsEl = document.getElementById('modal-awards');
+    const awards = awardsText(series);
+    awardsEl.textContent = awards ? `\u{1F3C6} Won ${awards}` : '';
+    awardsEl.hidden = !awards;
 
     const modal = document.getElementById('series-modal');
     modal.classList.add('active');

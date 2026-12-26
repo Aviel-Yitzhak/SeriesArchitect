@@ -77,6 +77,7 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
     tags = get_tags(ids)
     genres = get_genre_names(ids, tags)
     titles_he = get_hebrew_titles(ids)
+    awards = get_major_awards(ids)
 
     recommendations = []
     for row in scored_results:
@@ -105,9 +106,22 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
                 "content_rating": data.get("content_rating"),
                 "genres": genres.get(tmdb_id, []),
                 "subgenres": tags.get(tmdb_id, ([], []))[1],
+                "awards": awards.get(tmdb_id, {}),
             }
         )
     return recommendations
+
+
+def get_major_awards(tmdb_ids: list[int]) -> dict[int, dict[str, int]]:
+    """Prestigious award wins per series, e.g. {"Emmy": 4, "Golden Globe": 1} (etl/quality.py)."""
+    try:
+        rows = db.fetch_all(
+            "SELECT tmdb_id, major_awards FROM series WHERE tmdb_id = ANY(%s) AND major_awards IS NOT NULL",
+            (tmdb_ids,),
+        )
+    except Exception:  # column not created yet
+        return {}
+    return {tid: dict(awards) for tid, awards in rows if awards}
 
 
 def get_genre_names(tmdb_ids: list[int], tags=None) -> dict[int, list[str]]:
