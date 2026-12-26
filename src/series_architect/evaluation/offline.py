@@ -36,8 +36,10 @@ it the production values apply. Extra metrics: award winners, low-binge
 series and mean quality in the top N.
 
 Flags can follow with "!": !kwtop10 (old keyword similarity on 10 arbitrary
-keywords instead of IDF over all keywords), !cap<N> (at most N picks per
-leading sub-genre). Broad profiles: 20 likes from four different tastes.
+keywords instead of IDF over all keywords), !embzero (embeddings off, which
+is how production ran until 2026-12-26 because preloaded series had none),
+!embhalf (old (cos+1)/2 scale), !cap<N> (at most N picks per leading
+sub-genre). Broad profiles: 20 likes from four different tastes.
 Showcase profiles from docs/eval/showcase.json are printed title by title.
 
 Variant syntax: aggregation[@weights][~mode], where mode is tmdb (raw TMDB
@@ -212,6 +214,18 @@ _SMALL = {"content_rating": 0.015, "number_of_seasons": 0.015}
 WEIGHT_PRESETS = {
     # Production weights before the sub-genre feature (2026-12-24, first round)
     "v2": {"genres": 0.20, "subgenres": 0.0, "keywords": 0.45, "embedding": 0.15, **_REST, **_SMALL},
+    "e25": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.30, "embedding": 0.25, **_REST, **_SMALL},
+    "e35": {"genres": 0.12, "subgenres": 0.08, "keywords": 0.25, "embedding": 0.35, **_REST, **_SMALL},
+    "e30ctx": {
+        "genres": 0.15,
+        "subgenres": 0.10,
+        "keywords": 0.30,
+        "embedding": 0.30,
+        "year_proximity": 0.06,
+        "origin_country": 0.03,
+        "popularity": 0.03,
+        **_SMALL,
+    },
     "sub05": {"genres": 0.20, "subgenres": 0.05, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     "sub10": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     "sub15": {"genres": 0.15, "subgenres": 0.15, "keywords": 0.35, "embedding": 0.15, **_REST, **_SMALL},
@@ -301,10 +315,11 @@ GENRE_MODES = {  # suffix -> (taxonomy_enabled, subgenres_enabled, tag_subgenres
 
 
 class SimilarityCache:
-    def __init__(self, weights=None, mode="", keyword_mode="idf"):
+    def __init__(self, weights=None, mode="", keyword_mode="idf", embedding_mode="cos"):
         self.weights = weights
         self.flags = GENRE_MODES[mode]
         self.keyword_mode = keyword_mode
+        self.embedding_mode = embedding_mode
         self._cache: dict[tuple[int, int], float] = {}
 
     def __call__(self, a: int, b: int) -> float:
@@ -312,6 +327,7 @@ class SimilarityCache:
         if key not in self._cache:
             features.taxonomy_enabled, features.subgenres_enabled, features.tag_subgenres_enabled = self.flags
             features.keyword_mode = self.keyword_mode
+            features.embedding_mode = self.embedding_mode
             self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 
@@ -489,15 +505,19 @@ def main():
         label = variant
         variant, *flags = variant.split("!")  # e.g. blend50~hybrid!kwtop10!cap3
         kw_mode = "top10" if "kwtop10" in flags else "idf"
+        emb_mode = "zero" if "embzero" in flags else "half" if "embhalf" in flags else "cos"
         cap = next((int(f[3:]) for f in flags if f.startswith("cap")), None)
         variant, _, prior_spec = variant.partition("+")  # e.g. blend50~hybrid+q0.1b0.15
         prior = _parse_prior(prior_spec)
         spec, _, mode = variant.partition("~")  # e.g. blend50@sub10~tmdb
         method, _, preset = spec.partition("@")
-        key = (preset or None, mode, kw_mode)
+        key = (preset or None, mode, kw_mode, emb_mode)
         if key not in sims:
             sims[key] = SimilarityCache(
-                WEIGHT_PRESETS[preset] if preset else None, mode=mode, keyword_mode=kw_mode
+                WEIGHT_PRESETS[preset] if preset else None,
+                mode=mode,
+                keyword_mode=kw_mode,
+                embedding_mode=emb_mode,
             )
         started = time.time()
         res = evaluate(profiles, catalog, sims[key], method, prior, cap)

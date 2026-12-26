@@ -47,6 +47,7 @@ _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
 _KEYWORDS_ALL = {}  # tmdb_id -> all keyword ids
 _KEYWORD_IDF = {}  # keyword id -> inverse document frequency over the catalog
 keyword_mode = KEYWORD_MODE
+embedding_mode = "cos"  # "half" = the old (cosine + 1) / 2, for the eval
 
 # Switches for the offline eval (compare genre models on the same data):
 #   taxonomy_enabled      genre feature uses IMDb-style main genres (series_tags)
@@ -100,7 +101,7 @@ def preload_series_data(tmdb_ids):
         SELECT tmdb_id, title_en, overview, popularity, poster_path,
                original_language, origin_country, status, adult,
                first_air_date, last_air_date, number_of_seasons,
-               number_of_episodes, content_rating
+               number_of_episodes, content_rating, vote_average, embedding::text
         FROM series WHERE tmdb_id IN ({placeholders})
     """
     rows = fetch_query(query, tuple(ids_to_fetch))
@@ -120,6 +121,8 @@ def preload_series_data(tmdb_ids):
             "number_of_seasons": row[11],
             "number_of_episodes": row[12],
             "content_rating": row[13],
+            "vote_average": row[14],
+            "embedding": _unit_vector(row[15]),
         }
 
     # 2. Bulk load genres
@@ -635,6 +638,15 @@ def calculate_similarities_batch(reference_id, candidate_ids, weights=None):
     return results
 
 
+def _unit_vector(raw):
+    """pgvector text -> unit-length numpy array (or None), parsed once at load."""
+    vec = _parse_vector(raw)
+    if vec is None:
+        return None
+    norm = np.linalg.norm(vec)
+    return vec / norm if norm else None
+
+
 def _parse_vector(raw):
     """Converts the raw string/list returned from pgvector into a numpy array."""
     if raw is None:
@@ -646,8 +658,11 @@ def _parse_vector(raw):
 
 def calculate_embedding_similarity(tmdb_id_a, tmdb_id_b):
     """
-    Calculate semantic similarity using AI embeddings (cosine similarity).
+    Semantic similarity of the overviews (cosine of the embeddings).
     Captures tone/theme similarity that genres/keywords miss.
+
+    "cos" mode returns max(0, cosine). The old (cosine + 1) / 2 squeezed every
+    pair into about 0.55-0.9, so the signal barely told shows apart.
     """
     data_a = get_series_data(tmdb_id_a)
     data_b = get_series_data(tmdb_id_b)
@@ -655,19 +670,18 @@ def calculate_embedding_similarity(tmdb_id_a, tmdb_id_b):
     if not data_a or not data_b:
         return 0.0
 
-    vec_a = _parse_vector(data_a.get("embedding"))
-    vec_b = _parse_vector(data_b.get("embedding"))
-
+    vec_a = data_a.get("embedding")
+    vec_b = data_b.get("embedding")
+    if not isinstance(vec_a, np.ndarray):
+        vec_a = data_a["embedding"] = _unit_vector(vec_a)
+    if not isinstance(vec_b, np.ndarray):
+        vec_b = data_b["embedding"] = _unit_vector(vec_b)
     if vec_a is None or vec_b is None:
         return 0.0
 
-    norm_a = np.linalg.norm(vec_a)
-    norm_b = np.linalg.norm(vec_b)
-
-    if norm_a == 0 or norm_b == 0:
+    if embedding_mode == "zero":  # the old bug: preloaded series had no embedding
         return 0.0
-
-    cosine = np.dot(vec_a, vec_b) / (norm_a * norm_b)
-
-    # Cosine similarity ranges -1..1, normalize to 0..1 to match other features
-    return float((cosine + 1) / 2)
+    cosine = float(np.dot(vec_a, vec_b))
+    if embedding_mode == "half":
+        return (cosine + 1) / 2
+    return max(0.0, cosine)
