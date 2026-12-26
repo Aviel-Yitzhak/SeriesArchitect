@@ -32,8 +32,15 @@ def build_filter_query(filters: dict[str, Any]) -> tuple[str, list[Any]]:
     params: list[Any] = []
 
     if filters.get("languages"):
-        where.append(f"s.original_language IN ({_placeholders(filters['languages'])})")
-        params.extend(filters["languages"])
+        langs = [lang for lang in filters["languages"] if lang != OTHER_LANGUAGE]
+        parts = []
+        if langs:
+            parts.append(f"s.original_language IN ({_placeholders(langs)})")
+            params.extend(langs)
+        if OTHER_LANGUAGE in filters["languages"]:
+            parts.append(f"s.original_language NOT IN ({_placeholders(MAIN_LANGUAGES)})")
+            params.extend(MAIN_LANGUAGES)
+        where.append("(" + " OR ".join(parts) + ")")
 
     if filters.get("status"):
         where.append(f"s.status IN ({_placeholders(filters['status'])})")
@@ -84,6 +91,11 @@ def apply_filters(filters: dict[str, Any]) -> list[int]:
 
 def get_all_series_ids() -> list[int]:
     return [row[0] for row in db.fetch_all("SELECT tmdb_id FROM series LIMIT %s", (MAX_CANDIDATES,))]
+
+
+# Languages with their own filter chip; "other" means every other language.
+MAIN_LANGUAGES = ("en", "he", "es", "ja")
+OTHER_LANGUAGE = "other"
 
 
 def _placeholders(values: list[Any]) -> str:

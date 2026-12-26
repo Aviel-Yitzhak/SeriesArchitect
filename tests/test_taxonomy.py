@@ -39,3 +39,10 @@ def test_filter_by_taxonomy_genre():
     query, params = filters.build_filter_query({"genre_names": ["Crime", "Sci-Fi"]})
     assert "series_tags" in query and "t.kind = 'genre'" in query
     assert params[:2] == ["Crime", "Sci-Fi"]
+
+
+def test_filter_other_languages():
+    query, params = filters.build_filter_query({"languages": ["he", "other"]})
+    assert "s.original_language IN (%s)" in query
+    assert "NOT IN (%s,%s,%s,%s)" in query
+    assert params[:5] == ["he", "en", "he", "es", "ja"]

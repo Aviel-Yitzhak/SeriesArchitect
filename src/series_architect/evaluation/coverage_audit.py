@@ -9,31 +9,12 @@ Run: python -m series_architect.evaluation.coverage_audit basics.tsv.gz ratings.
 
 from __future__ import annotations
 
-import gzip
 import sys
 
 from series_architect.db import fetch_all
+from series_architect.etl.imdb import most_voted_series
 
-TV_TYPES = {"tvSeries", "tvMiniSeries"}
 CUTOFFS = (100, 250, 500, 1000, 2000)
-
-
-def most_voted_series(basics_path: str, ratings_path: str) -> list[tuple[str, str, int, str]]:
-    votes = {}
-    with gzip.open(ratings_path, "rt", encoding="utf-8") as f:
-        next(f)
-        for line in f:
-            t, _, v = line.rstrip("\n").split("\t")
-            if int(v) >= 2000:
-                votes[t] = int(v)
-    out = []
-    with gzip.open(basics_path, "rt", encoding="utf-8") as f:
-        next(f)
-        for line in f:
-            p = line.rstrip("\n").split("\t")
-            if p[0] in votes and p[1] in TV_TYPES:
-                out.append((p[0], p[2], votes[p[0]], p[5]))
-    return sorted(out, key=lambda r: -r[2])
 
 
 def main() -> None:
