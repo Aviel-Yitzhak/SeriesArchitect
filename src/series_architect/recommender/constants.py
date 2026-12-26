@@ -13,12 +13,14 @@ reference data. Tune the algorithm here without touching code.
 # country .08, popularity .06, content rating .03, seasons .03
 # Second round (same day): sub-genres take .10 (from genres .05, keywords
 # .05); preset "v2" in the eval holds the weights before that.
+# Fifth round (2026-12-26): co-watch at .35 (preset cw35), after fixing the
+# embedding (it was always 0) and keyword (10 arbitrary keywords) bugs.
 FEATURE_WEIGHTS = {
-    "genres": 0.15,  # Genre overlap (Jaccard similarity)
-    "subgenres": 0.10,  # Sub-genre overlap (taxonomy, Jaccard)
-    "cowatch": 0.0,  # TMDB "viewers also watched" (etl/cowatch.py)
-    "keywords": 0.40,  # Keywords/themes overlap (Top-K Jaccard)
-    "embedding": 0.15,  # Semantic similarity of the overview text
+    "cowatch": 0.35,  # TMDB "viewers also watched" (etl/cowatch.py)
+    "keywords": 0.20,  # Keywords/themes overlap (IDF-weighted Jaccard, all keywords)
+    "embedding": 0.11,  # Semantic similarity of the overview text
+    "genres": 0.08,  # Genre overlap (Jaccard similarity)
+    "subgenres": 0.06,  # Sub-genre overlap (taxonomy, Jaccard)
     "year_proximity": 0.08,  # Release year proximity
     "origin_country": 0.06,  # Same production country
     "popularity": 0.03,  # Similar popularity level
@@ -128,9 +130,10 @@ USE_TAXONOMY_SUBGENRES = True
 # Ranking prior applied after similarity (recommender/quality.py):
 #   score * (1 + QUALITY_BOOST * quality_score) * (1 - LOW_BINGE_PENALTY if low_binge)
 # quality_score in [0, 1] blends a vote-weighted IMDb rating and awards
-# (etl/quality.py). Small on purpose: similarity decides, quality breaks ties.
-QUALITY_BOOST = 0.15
-LOW_BINGE_PENALTY = 0.15
+# (etl/quality.py). Raised from .15 to .5 with the co-watch signal, which on
+# its own pulled award winners in the top 15 down from 39% to 31%.
+QUALITY_BOOST = 0.5
+LOW_BINGE_PENALTY = 0.2
 
 # Keyword similarity. "idf": all of a series' keywords, weighted Jaccard where
 # rare keywords (heist, cartel) count more than common ones (police, murder).
@@ -141,4 +144,4 @@ KEYWORD_MODE = "idf"
 # Limit picks per leading sub-genre, so 19 varied likes do not come back as 9
 # police procedurals. "proportional": each sub-genre gets about its share of
 # the likes (similarity.proportional_caps); a number: a fixed cap; None: off.
-SUBGENRE_CAP = None
+SUBGENRE_CAP = "proportional"

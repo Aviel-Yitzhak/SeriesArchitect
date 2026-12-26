@@ -5,13 +5,11 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
-  push:
-    branches: [fix/keywords-idf]
   workflow_dispatch:
     inputs:
       variants:
         description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@v2~sfsplit (before sub-genres), blend50~hybrid (current); +q<boost>b<penalty> sets the ranking prior, +q0b0 = none"
-        default: "blend50~hybrid+q0b0,blend50~hybrid"
+        default: "blend50@v3~hybrid!kwtop10!embzero+q0.15b0.15,blend50~hybrid!pcap"
 
 jobs:
   evaluate:
@@ -31,14 +29,9 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -e .
-      - name: Fetch co-watch lists (one-off, branch only)
-        if: ${{ false }}
-        run: |
-          python -m series_architect.etl.cowatch | tee cowatch.log
-          sed -n '/=== COWATCH REPORT ===/,/=== END COWATCH REPORT ===/p' cowatch.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid!pcap,blend50@cw25~hybrid!pcap,blend50@cw25~hybrid+q0.3b0.15!pcap,blend50@cw35~hybrid+q0.3b0.15!pcap,blend50@cw35~hybrid+q0.5b0.2!pcap,top3@cw35~hybrid+q0.3b0.15!pcap' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50@v3~hybrid!kwtop10!embzero+q0.15b0.15,blend50~hybrid!pcap' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - name: Diagnose the showcase profile
         run: |

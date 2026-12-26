@@ -27,14 +27,15 @@ People in Israel who watch series on more than one service, know what they like,
 
 ![Recommendations: a top pick and 14 more](docs/screenshots/recommendations.jpg)
 
-Under the hood, every series in the catalog (currently 794) is compared with each series you liked, on nine signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
+Under the hood, every series in the catalog (currently 794) is compared with each series you liked, on ten signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
 
 | Signal | Weight | Why it's there |
 | --- | --- | --- |
-| Keywords | 40% | Specific themes (heist, small town, anti-hero) |
-| Genres | 15% | The baseline signal (TMDB, with Sci-Fi and Fantasy split) |
-| Sub-genres | 10% | 46 IMDb-style sub-genres such as Space Sci-Fi, Legal Drama or Telenovela (see below) |
-| Semantic similarity of the plot and themes | 15% | Catches tone and premise that genre tags miss |
+| Co-watching | 35% | TMDB's "viewers also watched": tells a prestige drama from a procedural with a similar premise |
+| Keywords | 20% | Specific themes (heist, small town, anti-hero); rare keywords count more than common ones |
+| Semantic similarity of the plot and themes | 11% | Catches tone and premise that genre tags miss |
+| Genres | 8% | The baseline signal (TMDB, with Sci-Fi and Fantasy split) |
+| Sub-genres | 6% | 46 IMDb-style sub-genres such as Space Sci-Fi, Legal Drama or Telenovela (see below) |
 | Release year | 8% | Production style changes over the decades |
 | Country of origin | 6% | Language and storytelling traditions |
 | Popularity | 3% | Keeps niche fans away from blockbusters, and the other way round |
@@ -43,8 +44,10 @@ Under the hood, every series in the catalog (currently 794) is compared with eac
 
 Two small adjustments are then applied to the score (`recommender/quality.py`):
 
-- **Quality boost, up to +15%.** It is based on a vote-weighted IMDb rating and on awards from Wikidata (Emmys, Golden Globes, BAFTAs, the Israeli TV Academy and others): wins count fully, nominations count a quarter.
-- **Low-binge penalty, -15%.** It applies to talk shows, news, kids' shows, reality and game shows. They stay in the catalog, just lower down.
+- **Quality boost, up to +50%.** It is based on a vote-weighted IMDb rating and on awards from Wikidata (Emmys, Golden Globes, BAFTAs, the Israeli TV Academy and others): wins count fully, nominations count a quarter.
+- **Low-binge penalty, -20%.** It applies to talk shows, news, kids' shows, reality and game shows. They stay in the catalog, just lower down.
+
+- **Variety cap.** No sub-genre takes more of the 15 picks than its share of your likes, plus one. With 3 police shows among 19 likes, at most 4 police procedurals come back; with 9 fantasy likes, fantasy is not limited.
 
 Similarity still decides; the adjustment reorders shows that are already close matches. The rating page uses the same idea, so it no longer opens with late-night talk shows.
 
@@ -120,6 +123,22 @@ What this showed:
 
 The shipped setting lifts award winners in the top 15 by about 44% and cuts low-binge shows by about a third. The cost is 2% of recall (TMDB's co-watching data also links talk shows to other talk shows), and the hit rate rises. A heavier penalty is an easy switch (`LOW_BINGE_PENALTY`) if interviews show people still see too many of these. Awards favor English series: Wikidata has awards for only 9 of the 292 Hebrew series.
 
+**Fifth round: two bugs and a co-watch signal (2026-12-26).** The owner tried 19 varied favourites (Game of Thrones, Breaking Bad, The Office, Severance, Lucifer...) and got back 9 network police procedurals (Bones, Castle, The Mentalist...). A per-feature breakdown of the scores (`evaluation/diagnose.py`) found two bugs and one structural problem:
+
+1. **The embedding signal was always 0 in production.** The bulk loader did not select the embedding column, so the semantic similarity of the overviews never counted. Every weight tuned before this round was tuned without it.
+2. **Keywords used 10 arbitrary keywords per series.** In practice these were the lowest-id ones, i.e. the oldest and most generic ("police", "murder"). The fix uses all keywords, weighted by inverse document frequency, so sharing "cartel" counts more than sharing "police".
+3. **Averaging over many likes rewards shows that are a bit like everything.** 9 of the 19 likes involve crime, so a generic procedural is moderately similar to half the list. Content features cannot see the difference between a serialized prestige drama and a procedural with a similar premise. What people watch together can: Breaking Bad's viewers go on to Better Call Saul, Ozark and Narcos, not Castle.
+
+The fix adds a **co-watch signal** from TMDB's recommendations (`etl/cowatch.py`, 40 per series) and a **proportional variety cap**. The quality boost was raised to keep award winners in the top 15.
+
+| Variant (top 15) | Recall | Broad (20 likes) | Tastes represented | Hit | nDCG | Award winners | Mean quality |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (bugs, no co-watch) | 33.6% | 12.7% | 40% | 90.3% | 0.252 | 36.7% | 0.41 |
+| Bugs fixed | 33.3% | 15.0% | 53% | 90.3% | 0.262 | 38.0% | 0.41 |
+| **+ co-watch 35%, quality +50%, variety cap (shipped)** | 51.8% | 26.9% | 75% | 96.8% | 0.443 | 40.4% | 0.45 |
+
+**The recall gain is overstated.** The ground truth also comes from TMDB's recommendations. To keep it from leaking, the co-watch signal may not read the test seeds' own lists, but the likes' lists are still correlated with them. The fair reading: co-watch is a strong, real signal, and the size of the jump is an upper bound. The human check is the showcase profiles in `docs/eval/showcase.json`, printed title by title in every eval run. On the owner's 19 likes, the procedural share fell from 9 of 15 to about 3, and Ozark, House of Cards, Narcos, The Witcher and A Knight of the Seven Kingdoms came in. The catalog expansion of the same day (IMDb's 1,000 most-voted series) should improve this further.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -132,6 +151,8 @@ The shipped setting lifts award winners in the top 15 by about 44% and cuts low-
 | **A landing page before rating** | Visitors arrived straight on a grid of posters with no explanation of what they were doing or why | One more step before value, measured in the funnel (`landing_viewed` → `rate_viewed`) |
 | **Show IMDb-style genres, score on TMDB genres** | Users read "Crime · Drama" and "Legal Drama" more easily than TMDB's merged labels. In scoring, IMDb's genres lowered recall by about 16% | Two genre systems to keep in sync (the weekly refresh rebuilds both) |
 | **Quality and binge-ability nudge the ranking, never filter** | Acclaimed, binge-able shows are what most visitors are looking for | Lesser-known and Hebrew shows have fewer awards on record, so they gain less from the boost |
+| **Co-watching as the strongest signal** | It is the only signal that separates a prestige drama from a look-alike procedural | It depends on TMDB's recommendation quality, and it inflates our offline metric, so picks are also judged by hand on fixed profiles |
+| **Variety capped by the share of your likes** | Varied likes should get varied picks; a single-taste profile is not limited | A less similar show can replace a more similar one |
 | **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
 | **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
 
@@ -229,6 +250,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | Algorithm: fixed embedding (never loaded) and keyword (10 arbitrary keywords) bugs; added co-watch signal (TMDB recommendations, 35%), proportional variety cap, quality boost up to +50%. |
 | 2026-12-24 | Ranking: quality boost (IMDb rating + Wikidata awards, up to +15%) and low-binge penalty (talk, news, kids, reality; -15%) on picks and the rating page. Landing shows six all-time great series. |
 | 2026-12-24 | Genres: IMDb main genres and 46 sub-genres (keywords, with an embedding fallback) shown on the site and filterable; sub-genres added to scoring at 10%. Recall about the same, sub-genre purity 34% → 58%. |
 | 2026-12-24 | Algorithm: "Sci-Fi & Fantasy" split into four keyword-based sub-genres; sub-genre purity 47% → 82%. Read-only catalog audit workflow. |

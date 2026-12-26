@@ -216,6 +216,8 @@ _SMALL = {"content_rating": 0.015, "number_of_seasons": 0.015}
 WEIGHT_PRESETS = {
     # Production weights before the sub-genre feature (2026-12-24, first round)
     "v2": {"genres": 0.20, "subgenres": 0.0, "keywords": 0.45, "embedding": 0.15, **_REST, **_SMALL},
+    # Production weights before co-watch (2026-12-24, third round)
+    "v3": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.40, "embedding": 0.15, **_REST, **_SMALL},
     # Co-watch presets (weights sum to 1.0)
     "cw15": {
         "genres": 0.12,
@@ -537,7 +539,9 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="blend50~hybrid!kwtop10,blend50~hybrid")
+    parser.add_argument(
+        "--variants", default="blend50@v3~hybrid!kwtop10!embzero+q0.15b0.15,blend50~hybrid!pcap"
+    )
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
