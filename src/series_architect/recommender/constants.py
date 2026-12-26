@@ -16,6 +16,7 @@ reference data. Tune the algorithm here without touching code.
 FEATURE_WEIGHTS = {
     "genres": 0.15,  # Genre overlap (Jaccard similarity)
     "subgenres": 0.10,  # Sub-genre overlap (taxonomy, Jaccard)
+    "cowatch": 0.0,  # TMDB "viewers also watched" (etl/cowatch.py)
     "keywords": 0.40,  # Keywords/themes overlap (Top-K Jaccard)
     "embedding": 0.15,  # Semantic similarity of the overview text
     "year_proximity": 0.08,  # Release year proximity
@@ -137,6 +138,7 @@ LOW_BINGE_PENALTY = 0.15
 # practice the lowest ids, i.e. the oldest and most generic keywords).
 KEYWORD_MODE = "idf"
 
-# At most this many picks may share the same leading sub-genre, so 19 varied
-# likes do not come back as 9 police procedurals. None = no cap.
+# Limit picks per leading sub-genre, so 19 varied likes do not come back as 9
+# police procedurals. "proportional": each sub-genre gets about its share of
+# the likes (similarity.proportional_caps); a number: a fixed cap; None: off.
 SUBGENRE_CAP = None

@@ -35,7 +35,8 @@ penalty; recommender/quality.py), e.g. blend50~hybrid+q0b0 for none. Without
 it the production values apply. Extra metrics: award winners, low-binge
 series and mean quality in the top N.
 
-Flags can follow with "!": !kwtop10 (old keyword similarity on 10 arbitrary
+Flags can follow with "!": !pcap (proportional sub-genre caps, as in
+production when SUBGENRE_CAP = "proportional"), !kwtop10 (old keyword similarity on 10 arbitrary
 keywords instead of IDF over all keywords), !embzero (embeddings off, which
 is how production ran until 2026-12-26 because preloaded series had none),
 !embhalf (old (cos+1)/2 scale), !cap<N> (at most N picks per leading
@@ -77,6 +78,7 @@ from series_architect.recommender.similarity import (
     aggregate_similarities,
     cap_by_subgenre,
     diversify_by_taste,
+    proportional_caps,
 )
 from series_architect.recommender.taxonomy import SUBGENRE_BY_SLUG
 
@@ -214,6 +216,43 @@ _SMALL = {"content_rating": 0.015, "number_of_seasons": 0.015}
 WEIGHT_PRESETS = {
     # Production weights before the sub-genre feature (2026-12-24, first round)
     "v2": {"genres": 0.20, "subgenres": 0.0, "keywords": 0.45, "embedding": 0.15, **_REST, **_SMALL},
+    # Co-watch presets (weights sum to 1.0)
+    "cw15": {
+        "genres": 0.12,
+        "subgenres": 0.08,
+        "cowatch": 0.15,
+        "keywords": 0.30,
+        "embedding": 0.15,
+        **_REST,
+        **_SMALL,
+    },
+    "cw25": {
+        "genres": 0.10,
+        "subgenres": 0.07,
+        "cowatch": 0.25,
+        "keywords": 0.25,
+        "embedding": 0.13,
+        **_REST,
+        **_SMALL,
+    },
+    "cw35": {
+        "genres": 0.08,
+        "subgenres": 0.06,
+        "cowatch": 0.35,
+        "keywords": 0.20,
+        "embedding": 0.11,
+        **_REST,
+        **_SMALL,
+    },
+    "cw50": {
+        "genres": 0.06,
+        "subgenres": 0.04,
+        "cowatch": 0.50,
+        "keywords": 0.12,
+        "embedding": 0.08,
+        **_REST,
+        **_SMALL,
+    },
     "e25": {"genres": 0.15, "subgenres": 0.10, "keywords": 0.30, "embedding": 0.25, **_REST, **_SMALL},
     "e35": {"genres": 0.12, "subgenres": 0.08, "keywords": 0.25, "embedding": 0.35, **_REST, **_SMALL},
     "e30ctx": {
@@ -305,6 +344,11 @@ WEIGHT_PRESETS = {
 }
 
 
+# Seeds' own TMDB recommendation lists are the ground truth, so the co-watch
+# signal may not read them (filled in main()). Showcase profiles are not
+# scored against that ground truth and use every list.
+EVAL_BLOCKED: set[int] = set()
+
 GENRE_MODES = {  # suffix -> (taxonomy_enabled, subgenres_enabled, tag_subgenres_enabled)
     "": (True, True, True),  # IMDb-style main genres + sub-genre feature
     "hybrid": (False, True, True),  # TMDB genres (Sci-Fi & Fantasy split) + sub-genre feature
@@ -315,8 +359,9 @@ GENRE_MODES = {  # suffix -> (taxonomy_enabled, subgenres_enabled, tag_subgenres
 
 
 class SimilarityCache:
-    def __init__(self, weights=None, mode="", keyword_mode="idf", embedding_mode="cos"):
+    def __init__(self, weights=None, mode="", keyword_mode="idf", embedding_mode="cos", blocked=None):
         self.weights = weights
+        self.blocked = blocked if blocked is not None else EVAL_BLOCKED
         self.flags = GENRE_MODES[mode]
         self.keyword_mode = keyword_mode
         self.embedding_mode = embedding_mode
@@ -328,6 +373,7 @@ class SimilarityCache:
             features.taxonomy_enabled, features.subgenres_enabled, features.tag_subgenres_enabled = self.flags
             features.keyword_mode = self.keyword_mode
             features.embedding_mode = self.embedding_mode
+            features.cowatch_blocked = self.blocked
             self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 
@@ -360,7 +406,13 @@ def top_of(ranked, cap=None):
 
 
 def evaluate(
-    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None), cap=None
+    profiles: list[dict],
+    catalog: list[int],
+    sim: SimilarityCache,
+    method: str,
+    prior=(None, None),
+    cap=None,
+    proportional=False,
 ) -> dict:
     recalls, hits, ndcgs, spreads, list_sims, balanced = [], [], [], [], [], []
     awarded, low_binge, qualities = [], [], []
@@ -370,7 +422,7 @@ def evaluate(
     order = {s.slug: i for i, s in enumerate(SUBGENRE_BY_SLUG.values())}
     for p in profiles:
         ranked = rank(p["likes"], catalog, sim, method, prior)
-        top = top_of(ranked, cap)
+        top = top_of(ranked, proportional_caps(p["likes"], TOP_N) if proportional else cap)
         leads = [min(get_series_tag_subgenres(c), key=lambda s: order.get(s, 99), default=None) for c in top]
         leads = [x for x in leads if x]
         lead_share.append(max((leads.count(x) for x in set(leads)), default=0) / TOP_N)
@@ -420,11 +472,20 @@ def evaluate(
 
 
 def subgenre_purity(
-    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None), cap=None
+    profiles: list[dict],
+    catalog: list[int],
+    sim: SimilarityCache,
+    method: str,
+    prior=(None, None),
+    cap=None,
+    proportional=False,
 ) -> dict:
     by_sub: dict[str, list[float]] = {}
     for p in profiles:
-        top = top_of(rank(p["likes"], catalog, sim, method, prior), cap)
+        top = top_of(
+            rank(p["likes"], catalog, sim, method, prior),
+            proportional_caps(p["likes"], TOP_N) if proportional else cap,
+        )
         share = sum(p["subgenre"] in get_series_tag_subgenres(c) for c in top) / TOP_N
         by_sub.setdefault(p["name"], []).append(share)
     all_shares = [x for v in by_sub.values() for x in v]
@@ -493,6 +554,8 @@ def main():
         len(groups),
     )
 
+    EVAL_BLOCKED.update(seed for p in profiles for seed in p["seeds"])
+    logger.info("Co-watch lists blocked for %d seeds", len(EVAL_BLOCKED))
     sub_profiles = build_subgenre_profiles(catalog)
     logger.info("Sub-genre profiles: %d", len(sub_profiles))
 
@@ -507,6 +570,7 @@ def main():
         kw_mode = "top10" if "kwtop10" in flags else "idf"
         emb_mode = "zero" if "embzero" in flags else "half" if "embhalf" in flags else "cos"
         cap = next((int(f[3:]) for f in flags if f.startswith("cap")), None)
+        proportional = "pcap" in flags
         variant, _, prior_spec = variant.partition("+")  # e.g. blend50~hybrid+q0.1b0.15
         prior = _parse_prior(prior_spec)
         spec, _, mode = variant.partition("~")  # e.g. blend50@sub10~tmdb
@@ -520,12 +584,22 @@ def main():
                 embedding_mode=emb_mode,
             )
         started = time.time()
-        res = evaluate(profiles, catalog, sims[key], method, prior, cap)
-        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior, cap))
+        res = evaluate(profiles, catalog, sims[key], method, prior, cap, proportional)
+        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior, cap, proportional))
         res["variant"] = label
         results.append(res)
+        show_key = key + ("open",)
+        if show_key not in sims:
+            sims[show_key] = SimilarityCache(
+                WEIGHT_PRESETS[preset] if preset else None,
+                mode=mode,
+                keyword_mode=kw_mode,
+                embedding_mode=emb_mode,
+                blocked=set(),
+            )
         for name, likes in showcase.items():
-            top = top_of(rank(likes, catalog, sims[key], method, prior), cap)
+            ranked_show = rank(likes, catalog, sims[show_key], method, prior)
+            top = top_of(ranked_show, proportional_caps(likes, TOP_N) if proportional else cap)
             showcase_out.setdefault(name, {})[label] = [_title(c) for c in top]
         logger.info("%s done in %.0fs", variant, time.time() - started)
 

@@ -46,6 +46,11 @@ _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
 _KEYWORDS_ALL = {}  # tmdb_id -> all keyword ids
 _KEYWORD_IDF = {}  # keyword id -> inverse document frequency over the catalog
+_RECS = {}  # tmdb_id -> {rec_id: rank} from series_recs (TMDB "viewers also watched")
+# Series whose own recommendation lists are ignored (the offline eval blocks
+# its seeds, whose lists are the ground truth).
+cowatch_blocked: set[int] = set()
+COWATCH_LIST_LENGTH = 40
 keyword_mode = KEYWORD_MODE
 embedding_mode = "cos"  # "half" = the old (cosine + 1) / 2, for the eval
 
@@ -74,6 +79,7 @@ def clear_cache():
     _TAGS_CACHE = {}
     _KEYWORDS_ALL.clear()
     _KEYWORD_IDF.clear()
+    _RECS.clear()
     quality.clear_cache()
     _cache_loaded_at = time.monotonic()
 
@@ -158,6 +164,23 @@ def preload_series_data(tmdb_ids):
 
     # 6. Quality prior (etl/quality.py)
     quality.preload(ids_to_fetch)
+
+    # 7. Co-watch lists (etl/cowatch.py)
+    _load_recs(ids_to_fetch)
+
+
+def _load_recs(tmdb_ids):
+    placeholders = ",".join(["%s"] * len(tmdb_ids))
+    try:
+        rows = fetch_query(
+            f"SELECT tmdb_id, rec_id, rank FROM series_recs WHERE tmdb_id IN ({placeholders})",
+            tuple(tmdb_ids),
+        )
+    except Exception:  # table not created yet
+        logger.warning("series_recs unavailable; no co-watch signal")
+        return
+    for tid, rec, rank in rows:
+        _RECS.setdefault(tid, {})[rec] = rank
 
 
 def _load_keyword_idf():
@@ -278,6 +301,23 @@ def get_series_tag_subgenres(tmdb_id):
     """Sub-genre slugs from series_tags (empty when none or not loaded)."""
     tags = _TAGS_CACHE.get(tmdb_id)
     return tags[1] if tags else set()
+
+
+def _cowatch_weight(source, target):
+    if source in cowatch_blocked:
+        return 0.0
+    rank = _RECS.get(source, {}).get(target)
+    if rank is None:
+        return 0.0
+    return 1.0 - (rank - 1) / COWATCH_LIST_LENGTH
+
+
+def calculate_cowatch_similarity(tmdb_id_a, tmdb_id_b):
+    """
+    Co-watch: 1.0 when b is first in a's TMDB "viewers also watched" list (or
+    the reverse), falling linearly to 0.025 at rank 40, 0 when absent.
+    """
+    return max(_cowatch_weight(tmdb_id_a, tmdb_id_b), _cowatch_weight(tmdb_id_b, tmdb_id_a))
 
 
 def calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b):
@@ -587,6 +627,7 @@ def calculate_weighted_similarity(tmdb_id_a, tmdb_id_b, weights=None):
     similarities = {
         "genres": calculate_genres_similarity(tmdb_id_a, tmdb_id_b),
         "subgenres": calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b),
+        "cowatch": calculate_cowatch_similarity(tmdb_id_a, tmdb_id_b),
         "keywords": calculate_keywords_similarity(tmdb_id_a, tmdb_id_b),
         "year_proximity": calculate_year_proximity(tmdb_id_a, tmdb_id_b),
         "origin_country": calculate_origin_country_similarity(tmdb_id_a, tmdb_id_b),

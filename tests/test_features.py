@@ -128,3 +128,37 @@ def test_cap_by_subgenre_limits_one_kind():
     assert [t for t, _ in cap_by_subgenre(scored, 4, 2)] == [1, 2, 5, 6]
     assert [t for t, _ in cap_by_subgenre(scored, 6, 2)] == [1, 2, 5, 6, 3, 4]
     features.clear_cache()
+
+
+def test_cowatch_is_symmetric_rank_based_and_respects_blocking(monkeypatch):
+    features.clear_cache()
+    features._RECS.update({1: {2: 1, 3: 40}, 4: {1: 11}})
+    assert features.calculate_cowatch_similarity(1, 2) == 1.0
+    assert features.calculate_cowatch_similarity(2, 1) == 1.0
+    assert features.calculate_cowatch_similarity(1, 3) == pytest.approx(0.025)
+    assert features.calculate_cowatch_similarity(1, 4) == pytest.approx(0.75)
+    assert features.calculate_cowatch_similarity(2, 3) == 0.0
+    monkeypatch.setattr(features, "cowatch_blocked", {1})
+    assert features.calculate_cowatch_similarity(1, 2) == 0.0
+    assert features.calculate_cowatch_similarity(1, 4) == pytest.approx(0.75)  # 4's own list still counts
+    features.clear_cache()
+
+
+def test_proportional_caps_follow_the_likes():
+    from series_architect.recommender.similarity import cap_by_subgenre, proportional_caps
+
+    features.clear_cache()
+    likes = list(range(100, 119))  # 19 likes, 3 of them police procedurals
+    for i, tid in enumerate(likes):
+        features._TAGS_CACHE[tid] = ({"Drama"}, {"police-procedural"} if i < 3 else {"family-drama"})
+    caps, default = proportional_caps(likes, 15)
+    assert caps["police-procedural"] == 4 and caps["family-drama"] == 14 and default == 2
+    for tid in range(1, 11):
+        features._TAGS_CACHE[tid] = ({"Crime"}, {"police-procedural"})
+    for tid in range(11, 21):
+        features._TAGS_CACHE[tid] = ({"Drama"}, {"family-drama"})
+    scored = [(t, 1 - t / 100) for t in range(1, 21)]
+    top = [t for t, _ in cap_by_subgenre(scored, 15, (caps, default))]
+    assert sum(t <= 10 for t in top) == 5  # 4 by cap + 1 refill at the end
+    assert top[:4] == [1, 2, 3, 4] and top[4] == 11
+    features.clear_cache()
