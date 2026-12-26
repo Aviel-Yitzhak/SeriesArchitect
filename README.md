@@ -137,7 +137,7 @@ The fix adds a **co-watch signal** from TMDB's recommendations (`etl/cowatch.py`
 | Bugs fixed | 33.3% | 15.0% | 53% | 90.3% | 0.262 | 38.0% | 0.41 |
 | **+ co-watch 35%, quality +50%, variety cap (shipped)** | 51.8% | 26.9% | 75% | 96.8% | 0.443 | 40.4% | 0.45 |
 
-**The recall gain is overstated.** The ground truth also comes from TMDB's recommendations. To keep it from leaking, the co-watch signal may not read the test seeds' own lists, but the likes' lists are still correlated with them. The fair reading: co-watch is a strong, real signal, and the size of the jump is an upper bound. The human check is the showcase profiles in `docs/eval/showcase.json`, printed title by title in every eval run. On the owner's 19 likes, the procedural share fell from 9 of 15 to about 3, and Ozark, House of Cards, Narcos, The Witcher and A Knight of the Seven Kingdoms came in. The catalog expansion of the same day (IMDb's 1,000 most-voted series) should improve this further.
+**The recall gain is overstated.** The ground truth also comes from TMDB's recommendations. To keep it from leaking, the co-watch signal may not read the test seeds' own lists, but the likes' lists are still correlated with them. The fair reading: co-watch is a strong, real signal, and the size of the jump is an upper bound. The human check is the showcase profiles in `docs/eval/showcase.json`, printed title by title in every eval run. On the owner's 19 likes, police procedurals fell from 9 of 15 picks to 1, and Ozark, House of Cards, Narcos, The Witcher and A Knight of the Seven Kingdoms came in. The catalog expansion of the same day (IMDb's 1,000 most-voted series) should improve this further.
 
 ## Product decisions
 

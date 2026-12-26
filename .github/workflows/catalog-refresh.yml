@@ -36,8 +36,6 @@ on:
       hebrew_best_pages:
         description: "Pages of Hebrew series by TMDB vote count (20 per page)"
         default: "10"
-  push:
-    branches: [feat/catalog-coverage]
 
 concurrency:
   group: catalog-refresh
