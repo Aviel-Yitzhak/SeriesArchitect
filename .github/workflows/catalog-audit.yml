@@ -5,6 +5,8 @@ name: Catalog audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/catalog-coverage]
 
 jobs:
   audit:
@@ -33,3 +35,9 @@ jobs:
         with:
           name: catalog-audit
           path: audit.md
+      - name: Coverage of IMDb's most-voted series
+        run: |
+          curl -sSfL -o title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+          curl -sSfL -o title.ratings.tsv.gz https://datasets.imdbws.com/title.ratings.tsv.gz
+          python -m series_architect.evaluation.coverage_audit title.basics.tsv.gz title.ratings.tsv.gz | tee coverage.log
+          sed -n '/=== COVERAGE ===/,/=== END COVERAGE ===/p' coverage.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
