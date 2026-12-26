@@ -44,3 +44,9 @@ jobs:
         run: |
           python -m series_architect.etl.quality --imdb-ratings title.ratings.tsv.gz | tee quality.log
           sed -n '/=== QUALITY REPORT ===/,/=== END QUALITY REPORT ===/p' quality.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Co-watch lists (TMDB recommendations)
+        if: ${{ !inputs.dry_run }}
+        run: |
+          python -m series_architect.etl.cowatch | tee cowatch.log
+          sed -n '/=== COWATCH REPORT ===/,/=== END COWATCH REPORT ===/p' cowatch.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"

@@ -52,6 +52,17 @@ def discover_series_ids(lang_code="en", sort_by="popularity.desc", pages=1):
     return all_ids
 
 
+def find_tmdb_tv_id(imdb_id):
+    """TMDB TV id for an IMDb id, or None (TMDB /find)."""
+    try:
+        data = tmdb_get(f"/find/{imdb_id}", external_source="imdb_id")
+    except requests.RequestException:
+        logger.exception("Error finding %s", imdb_id)
+        return None
+    results = data.get("tv_results") or []
+    return results[0]["id"] if results else None
+
+
 def clean_date(date_str):
     """
     Helper function to convert empty date strings to None (NULL in SQL).

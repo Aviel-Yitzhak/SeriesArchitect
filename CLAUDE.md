@@ -43,6 +43,8 @@ src/series_architect/
 │   ├── catalog.py       # CLI: series-catalog expand <lang> --pages N | repair
 │   ├── genres.py        # IMDb ids + genres, sub-genres (keywords, embedding fallback) -> series_tags
 │   ├── quality.py       # IMDb ratings, Wikidata awards -> quality_score, low_binge
+│   ├── cowatch.py       # TMDB recommendations (40 per series) -> series_recs
+│   ├── imdb.py          # IMDb dataset readers (most-voted series)
 │   └── embeddings.py    # recompute all embeddings (sentence-transformers, ~470MB)
 ├── recommender/
 │   ├── taxonomy.py      # 25 IMDb main genres, 46 sub-genres (keywords + descriptions)
@@ -50,14 +52,14 @@ src/series_architect/
 │   ├── constants.py     # FEATURE_WEIGHTS, MIN_LIKES=5, MIN_TOTAL_RATINGS=10, thresholds
 │   ├── features.py      # per-series data cache, feature extraction
 │   ├── similarity.py    # weighted similarity, user profile, scoring, match_percentile
-│   ├── quality.py       # ranking prior: (1 + 0.15*quality) * (0.85 if low_binge)
+│   ├── quality.py       # ranking prior: (1 + 0.5*quality) * (0.8 if low_binge)
 │   ├── filters.py       # SQL filters for candidates
 │   └── service.py       # public API: get_recommendations(), enrich_recommendations()
 ├── evaluation/benchmark.py  # compares our picks with TMDB "similar"
 └── web/                 # Flask: routes.py, templates/, static/css/app.css, static/js/
 ```
 
-Scoring: for each candidate, the weighted similarity to every liked series, combined as half the average plus half the average of the 3 closest (`SCORE_AGGREGATION = "blend50"`). Weights (tuned 2026-12-24): keywords 0.40, genres 0.15, sub-genres 0.10, embedding 0.15, year 0.08, country 0.06, popularity 0.03, content rating 0.015, seasons 0.015. The aggregated score is then multiplied by the quality prior (`QUALITY_BOOST` 0.15, `LOW_BINGE_PENALTY` 0.15). The rating page orders by log popularity × quality × 0.5 for low-binge (`RATING_PAGE_ORDER` in routes.py). The landing shows fixed `HERO_SERIES`. The genre signal uses TMDB genres with Sci-Fi & Fantasy split; the site displays and filters by the taxonomy's main genres (`series_tags`), falling back to TMDB names for untagged series.
+Scoring: for each candidate, the weighted similarity to every liked series, combined as half the average plus half the average of the 3 closest (`SCORE_AGGREGATION = "blend50"`). Weights (tuned 2026-12-26): co-watch 0.35, keywords 0.20 (IDF-weighted, all keywords), embedding 0.11 (max(0, cosine)), genres 0.08, sub-genres 0.06, year 0.08, country 0.06, popularity 0.03, content rating 0.015, seasons 0.015. The aggregated score is then multiplied by the quality prior (`QUALITY_BOOST` 0.5, `LOW_BINGE_PENALTY` 0.2), and the top 15 are taken with a proportional sub-genre cap (`SUBGENRE_CAP = "proportional"`). The rating page orders by log popularity × quality × 0.5 for low-binge (`RATING_PAGE_ORDER` in routes.py). The landing shows fixed `HERO_SERIES`. The genre signal uses TMDB genres with Sci-Fi & Fantasy split; the site displays and filters by the taxonomy's main genres (`series_tags`), falling back to TMDB names for untagged series.
 
 Routes: `/` landing · `/how-it-works` · `/rate` · `/picks` (`/screen-3` redirects with a 301) · `/health` · `/api/get-series` · `/api/save-ratings` · `/api/get-recommendations` · `/api/series/<id>`.
 
@@ -105,6 +107,8 @@ If you rename an event, update the dashboard too.
 7. **Genres** (README, third round). `series_tags` holds main genres (IMDb names; IMDb dataset + TMDB mapped) and sub-genres (keywords, max 3; embedding fallback at the threshold where its precision on keyword-labeled series is ≥ 60%). Switches in constants: `USE_SUBGENRES` (TMDB Sci-Fi split in the genre signal), `USE_TAXONOMY_GENRES` (off: IMDb-style genres cut recall ~16%), `USE_TAXONOMY_SUBGENRES`. Eval modes: `~tmdb`, `~sfsplit`, `~hybrid` (production), empty (full taxonomy); preset `v2` = weights before sub-genres. IMDb data is non-commercial only and must be credited (README Attribution). Ideas: per-language eval (Hebrew series barely appear in the TMDB-based test set); tune sub-genre keyword lists; a stronger embedding model would help the fallback.
 
 8. **Quality prior** (README, fourth round). `series.quality_score` = half a Bayesian IMDb rating (prior 5,000 votes) and half log awards (Wikidata P166 wins + 0.25 × P1411 nominations). `low_binge` = Talk-Show / News / Reality-TV / Game-Show, kids cartoons, TMDB Kids. Eval suffix `+q<boost>b<penalty>` (`+q0b0` = none); new metrics: award winners, low-binge share and mean quality in the top N. Awards are thin for Hebrew series (9 of 292). The catalog includes award-show broadcasts (Golden Globe Awards, AVN Awards) that should probably be removed.
+
+9. **Fifth round (2026-12-26).** Fixed: preload did not select `embedding` (signal was always 0); keywords used 10 arbitrary ids (now IDF over all). Added co-watch (`series_recs`, `calculate_cowatch_similarity`), proportional caps. Eval: seeds' own TMDB lists are blocked (`EVAL_BLOCKED`), but recall is still inflated by co-watch, so read the showcase profiles (`docs/eval/showcase.json`) and `python -m series_architect.evaluation.diagnose`. Flags: `!kwtop10`, `!embzero`, `!embhalf`, `!pcap`, `!cap<N>`; preset `v3` = weights before co-watch. Broad profiles (20 likes) exist but only ~10 get built; raise the attempt count if needed.
 
 ## How to work here
 

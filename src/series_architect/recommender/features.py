@@ -6,6 +6,7 @@ These vectors are used to calculate cosine similarity between series.
 """
 
 import logging
+import math
 import time
 from math import log10
 
@@ -16,6 +17,7 @@ from series_architect.recommender import quality
 from series_architect.recommender.constants import (
     DECADE_DIFF_MAX,
     FEATURE_WEIGHTS,
+    KEYWORD_MODE,
     SEASONS_DIFF_MAX,
     TOP_KEYWORDS_COUNT,
     USE_SUBGENRES,
@@ -42,6 +44,15 @@ _KEYWORDS_CACHE = {}
 _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 
 _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
+_KEYWORDS_ALL = {}  # tmdb_id -> all keyword ids
+_KEYWORD_IDF = {}  # keyword id -> inverse document frequency over the catalog
+_RECS = {}  # tmdb_id -> {rec_id: rank} from series_recs (TMDB "viewers also watched")
+# Series whose own recommendation lists are ignored (the offline eval blocks
+# its seeds, whose lists are the ground truth).
+cowatch_blocked: set[int] = set()
+COWATCH_LIST_LENGTH = 40
+keyword_mode = KEYWORD_MODE
+embedding_mode = "cos"  # "half" = the old (cosine + 1) / 2, for the eval
 
 # Switches for the offline eval (compare genre models on the same data):
 #   taxonomy_enabled      genre feature uses IMDb-style main genres (series_tags)
@@ -66,6 +77,9 @@ def clear_cache():
     _KEYWORDS_CACHE = {}
     _SUBGENRES_CACHE = {}
     _TAGS_CACHE = {}
+    _KEYWORDS_ALL.clear()
+    _KEYWORD_IDF.clear()
+    _RECS.clear()
     quality.clear_cache()
     _cache_loaded_at = time.monotonic()
 
@@ -93,7 +107,7 @@ def preload_series_data(tmdb_ids):
         SELECT tmdb_id, title_en, overview, popularity, poster_path,
                original_language, origin_country, status, adult,
                first_air_date, last_air_date, number_of_seasons,
-               number_of_episodes, content_rating
+               number_of_episodes, content_rating, vote_average, embedding::text
         FROM series WHERE tmdb_id IN ({placeholders})
     """
     rows = fetch_query(query, tuple(ids_to_fetch))
@@ -113,6 +127,8 @@ def preload_series_data(tmdb_ids):
             "number_of_seasons": row[11],
             "number_of_episodes": row[12],
             "content_rating": row[13],
+            "vote_average": row[14],
+            "embedding": _unit_vector(row[15]),
         }
 
     # 2. Bulk load genres
@@ -132,6 +148,9 @@ def preload_series_data(tmdb_ids):
         _KEYWORDS_CACHE[(tid, TOP_KEYWORDS_COUNT)] = set(
             list(keywords_map.get(tid, set()))[:TOP_KEYWORDS_COUNT]
         )
+        _KEYWORDS_ALL[tid] = keywords_map.get(tid, set())
+    if not _KEYWORD_IDF:
+        _load_keyword_idf()
 
     # 4. Sub-genres for the merged "Sci-Fi & Fantasy" genre, from all keywords
     sf_ids = [tid for tid in ids_to_fetch if SCI_FI_FANTASY_GENRE_ID in _GENRES_CACHE[tid]]
@@ -145,6 +164,30 @@ def preload_series_data(tmdb_ids):
 
     # 6. Quality prior (etl/quality.py)
     quality.preload(ids_to_fetch)
+
+    # 7. Co-watch lists (etl/cowatch.py)
+    _load_recs(ids_to_fetch)
+
+
+def _load_recs(tmdb_ids):
+    placeholders = ",".join(["%s"] * len(tmdb_ids))
+    try:
+        rows = fetch_query(
+            f"SELECT tmdb_id, rec_id, rank FROM series_recs WHERE tmdb_id IN ({placeholders})",
+            tuple(tmdb_ids),
+        )
+    except Exception:  # table not created yet
+        logger.warning("series_recs unavailable; no co-watch signal")
+        return
+    for tid, rec, rank in rows:
+        _RECS.setdefault(tid, {})[rec] = rank
+
+
+def _load_keyword_idf():
+    """idf = ln((N + 1) / (df + 1)) + 1 over every series in the catalog."""
+    total = fetch_query("SELECT count(*) FROM series")[0][0]
+    for kid, df in fetch_query("SELECT keyword_id, count(*) FROM series_keywords GROUP BY keyword_id"):
+        _KEYWORD_IDF[kid] = math.log((total + 1) / (df + 1)) + 1
 
 
 def _load_tags(tmdb_ids):
@@ -260,6 +303,23 @@ def get_series_tag_subgenres(tmdb_id):
     return tags[1] if tags else set()
 
 
+def _cowatch_weight(source, target):
+    if source in cowatch_blocked:
+        return 0.0
+    rank = _RECS.get(source, {}).get(target)
+    if rank is None:
+        return 0.0
+    return 1.0 - (rank - 1) / COWATCH_LIST_LENGTH
+
+
+def calculate_cowatch_similarity(tmdb_id_a, tmdb_id_b):
+    """
+    Co-watch: 1.0 when b is first in a's TMDB "viewers also watched" list (or
+    the reverse), falling linearly to 0.025 at rank 40, 0 when absent.
+    """
+    return max(_cowatch_weight(tmdb_id_a, tmdb_id_b), _cowatch_weight(tmdb_id_b, tmdb_id_a))
+
+
 def calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b):
     """Jaccard over taxonomy sub-genres; 0 when switched off."""
     if not tag_subgenres_enabled:
@@ -348,13 +408,35 @@ def calculate_genres_similarity(tmdb_id_a, tmdb_id_b):
     return jaccard_similarity(genres_a, genres_b)
 
 
+def weighted_jaccard(set_a, set_b, weight):
+    if not set_a or not set_b:
+        return 0.0
+    shared = sum(weight(k) for k in set_a & set_b)
+    if not shared:
+        return 0.0
+    return shared / sum(weight(k) for k in set_a | set_b)
+
+
+def _all_keywords(tmdb_id):
+    if tmdb_id not in _KEYWORDS_ALL:
+        _KEYWORDS_ALL[tmdb_id] = get_series_keywords(tmdb_id)
+    return _KEYWORDS_ALL[tmdb_id]
+
+
 def calculate_keywords_similarity(tmdb_id_a, tmdb_id_b):
     """
-    Calculate keywords similarity using Jaccard index on top keywords.
+    Keyword similarity. "idf" mode: weighted Jaccard over all keywords, where
+    a keyword's weight is its inverse document frequency, so sharing "heist"
+    says more than sharing "police". "top10": plain Jaccard on 10 keywords.
 
     Returns:
         float: Similarity score between 0 and 1
     """
+    if keyword_mode == "idf":
+        default = max(_KEYWORD_IDF.values(), default=1.0)
+        return weighted_jaccard(
+            _all_keywords(tmdb_id_a), _all_keywords(tmdb_id_b), lambda k: _KEYWORD_IDF.get(k, default)
+        )
     keywords_a = get_series_keywords(tmdb_id_a, top_n=TOP_KEYWORDS_COUNT)
     keywords_b = get_series_keywords(tmdb_id_b, top_n=TOP_KEYWORDS_COUNT)
 
@@ -545,6 +627,7 @@ def calculate_weighted_similarity(tmdb_id_a, tmdb_id_b, weights=None):
     similarities = {
         "genres": calculate_genres_similarity(tmdb_id_a, tmdb_id_b),
         "subgenres": calculate_subgenres_similarity(tmdb_id_a, tmdb_id_b),
+        "cowatch": calculate_cowatch_similarity(tmdb_id_a, tmdb_id_b),
         "keywords": calculate_keywords_similarity(tmdb_id_a, tmdb_id_b),
         "year_proximity": calculate_year_proximity(tmdb_id_a, tmdb_id_b),
         "origin_country": calculate_origin_country_similarity(tmdb_id_a, tmdb_id_b),
@@ -596,6 +679,15 @@ def calculate_similarities_batch(reference_id, candidate_ids, weights=None):
     return results
 
 
+def _unit_vector(raw):
+    """pgvector text -> unit-length numpy array (or None), parsed once at load."""
+    vec = _parse_vector(raw)
+    if vec is None:
+        return None
+    norm = np.linalg.norm(vec)
+    return vec / norm if norm else None
+
+
 def _parse_vector(raw):
     """Converts the raw string/list returned from pgvector into a numpy array."""
     if raw is None:
@@ -607,8 +699,11 @@ def _parse_vector(raw):
 
 def calculate_embedding_similarity(tmdb_id_a, tmdb_id_b):
     """
-    Calculate semantic similarity using AI embeddings (cosine similarity).
+    Semantic similarity of the overviews (cosine of the embeddings).
     Captures tone/theme similarity that genres/keywords miss.
+
+    "cos" mode returns max(0, cosine). The old (cosine + 1) / 2 squeezed every
+    pair into about 0.55-0.9, so the signal barely told shows apart.
     """
     data_a = get_series_data(tmdb_id_a)
     data_b = get_series_data(tmdb_id_b)
@@ -616,19 +711,18 @@ def calculate_embedding_similarity(tmdb_id_a, tmdb_id_b):
     if not data_a or not data_b:
         return 0.0
 
-    vec_a = _parse_vector(data_a.get("embedding"))
-    vec_b = _parse_vector(data_b.get("embedding"))
-
+    vec_a = data_a.get("embedding")
+    vec_b = data_b.get("embedding")
+    if not isinstance(vec_a, np.ndarray):
+        vec_a = data_a["embedding"] = _unit_vector(vec_a)
+    if not isinstance(vec_b, np.ndarray):
+        vec_b = data_b["embedding"] = _unit_vector(vec_b)
     if vec_a is None or vec_b is None:
         return 0.0
 
-    norm_a = np.linalg.norm(vec_a)
-    norm_b = np.linalg.norm(vec_b)
-
-    if norm_a == 0 or norm_b == 0:
+    if embedding_mode == "zero":  # the old bug: preloaded series had no embedding
         return 0.0
-
-    cosine = np.dot(vec_a, vec_b) / (norm_a * norm_b)
-
-    # Cosine similarity ranges -1..1, normalize to 0..1 to match other features
-    return float((cosine + 1) / 2)
+    cosine = float(np.dot(vec_a, vec_b))
+    if embedding_mode == "half":
+        return (cosine + 1) / 2
+    return max(0.0, cosine)

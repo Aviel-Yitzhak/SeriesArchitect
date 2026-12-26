@@ -9,7 +9,7 @@ on:
     inputs:
       variants:
         description: "Variants: aggregation[@weights][~mode]; mode tmdb | sfsplit | empty (IMDb-style genres). e.g. mean@v1~tmdb (original), blend50@v2~sfsplit (before sub-genres), blend50~hybrid (current); +q<boost>b<penalty> sets the ranking prior, +q0b0 = none"
-        default: "blend50~hybrid+q0b0,blend50~hybrid"
+        default: "blend50@v3~hybrid!kwtop10!embzero+q0.15b0.15,blend50~hybrid!pcap"
 
 jobs:
   evaluate:
@@ -31,8 +31,12 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid+q0b0,blend50~hybrid' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50@v3~hybrid!kwtop10!embzero+q0.15b0.15,blend50~hybrid!pcap' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
+      - name: Diagnose the showcase profile
+        run: |
+          python -m series_architect.evaluation.diagnose | tee diagnose.log
+          sed -n '/=== DIAGNOSE ===/,/=== END DIAGNOSE ===/p' diagnose.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: eval-results

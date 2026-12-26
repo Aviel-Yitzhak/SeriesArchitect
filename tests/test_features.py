@@ -29,6 +29,7 @@ def load(*items, genres=None, keywords=None):
         features._SERIES_CACHE[tid] = item
         features._GENRES_CACHE[tid] = set(genres.get(tid, ()))
         features._KEYWORDS_CACHE[(tid, TOP_KEYWORDS_COUNT)] = set(keywords.get(tid, ()))
+        features._KEYWORDS_ALL[tid] = set(keywords.get(tid, ()))
 
 
 @pytest.mark.parametrize(
@@ -86,6 +87,7 @@ def test_weighted_similarity_of_identical_series():
         keywords={1: {5}, 2: {5}},
     )
     features._TAGS_CACHE.update({1: ({"Drama"}, {"sitcom"}), 2: ({"Drama"}, {"sitcom"})})
+    features._RECS.update({1: {2: 1}})
     assert features.calculate_weighted_similarity(1, 2) == pytest.approx(1.0)
 
 
@@ -105,3 +107,59 @@ def test_cache_expires_after_ttl(monkeypatch):
     )
     features._expire_cache_if_stale()
     assert features._SERIES_CACHE == {}
+
+
+def test_idf_keywords_value_rare_overlap_more(monkeypatch):
+    features.clear_cache()
+    # 1 and 2 share a common keyword (10); 1 and 3 share a rare one (20)
+    features._KEYWORDS_ALL.update({1: {10, 20, 30}, 2: {10, 40, 50}, 3: {20, 60, 70}})
+    features._KEYWORD_IDF.update({10: 1.1, 20: 4.0, 30: 3.0, 40: 3.0, 50: 3.0, 60: 3.0, 70: 3.0})
+    monkeypatch.setattr(features, "keyword_mode", "idf")
+    assert features.calculate_keywords_similarity(1, 3) > features.calculate_keywords_similarity(1, 2)
+    features.clear_cache()
+
+
+def test_cap_by_subgenre_limits_one_kind():
+    from series_architect.recommender.similarity import cap_by_subgenre
+
+    features.clear_cache()
+    for tid in range(1, 7):
+        features._TAGS_CACHE[tid] = ({"Crime"}, {"police-procedural"} if tid <= 4 else {"heist-con"})
+    scored = [(t, 1 - t / 10) for t in range(1, 7)]
+    assert [t for t, _ in cap_by_subgenre(scored, 4, 2)] == [1, 2, 5, 6]
+    assert [t for t, _ in cap_by_subgenre(scored, 6, 2)] == [1, 2, 5, 6, 3, 4]
+    features.clear_cache()
+
+
+def test_cowatch_is_symmetric_rank_based_and_respects_blocking(monkeypatch):
+    features.clear_cache()
+    features._RECS.update({1: {2: 1, 3: 40}, 4: {1: 11}})
+    assert features.calculate_cowatch_similarity(1, 2) == 1.0
+    assert features.calculate_cowatch_similarity(2, 1) == 1.0
+    assert features.calculate_cowatch_similarity(1, 3) == pytest.approx(0.025)
+    assert features.calculate_cowatch_similarity(1, 4) == pytest.approx(0.75)
+    assert features.calculate_cowatch_similarity(2, 3) == 0.0
+    monkeypatch.setattr(features, "cowatch_blocked", {1})
+    assert features.calculate_cowatch_similarity(1, 2) == 0.0
+    assert features.calculate_cowatch_similarity(1, 4) == pytest.approx(0.75)  # 4's own list still counts
+    features.clear_cache()
+
+
+def test_proportional_caps_follow_the_likes():
+    from series_architect.recommender.similarity import cap_by_subgenre, proportional_caps
+
+    features.clear_cache()
+    likes = list(range(100, 119))  # 19 likes, 3 of them police procedurals
+    for i, tid in enumerate(likes):
+        features._TAGS_CACHE[tid] = ({"Drama"}, {"police-procedural"} if i < 3 else {"family-drama"})
+    caps, default = proportional_caps(likes, 15)
+    assert caps["police-procedural"] == 4 and caps["family-drama"] == 14 and default == 2
+    for tid in range(1, 11):
+        features._TAGS_CACHE[tid] = ({"Crime"}, {"police-procedural"})
+    for tid in range(11, 21):
+        features._TAGS_CACHE[tid] = ({"Drama"}, {"family-drama"})
+    scored = [(t, 1 - t / 100) for t in range(1, 21)]
+    top = [t for t, _ in cap_by_subgenre(scored, 15, (caps, default))]
+    assert sum(t <= 10 for t in top) == 5  # 4 by cap + 1 refill at the end
+    assert top[:4] == [1, 2, 3, 4] and top[4] == 11
+    features.clear_cache()

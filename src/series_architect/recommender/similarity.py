@@ -6,6 +6,7 @@ Handles like/dislike logic and exclusion filtering.
 """
 
 import logging
+import math
 
 from series_architect.recommender import quality
 from series_architect.recommender.constants import (
@@ -15,11 +16,14 @@ from series_architect.recommender.constants import (
     RATING_DISLIKE,
     RATING_LIKE,
     SCORE_AGGREGATION,
+    SUBGENRE_CAP,
 )
 from series_architect.recommender.features import (
     calculate_similarities_batch,
     calculate_weighted_similarity,
+    get_series_tag_subgenres,
 )
+from series_architect.recommender.taxonomy import SUBGENRES
 
 logger = logging.getLogger(__name__)
 
@@ -327,11 +331,57 @@ def get_recommendations(
     # Calculate scores
     scores = calculate_recommendation_scores(user_profile, filtered_candidates, weights)
 
-    # Return top N
-    top = scores[:top_n]
+    # Return top N, with each leading sub-genre limited to its share of the likes
+    if SUBGENRE_CAP == "proportional":
+        top = cap_by_subgenre(scores, top_n, proportional_caps(user_profile["liked_ids"], top_n))
+    elif SUBGENRE_CAP:
+        top = cap_by_subgenre(scores, top_n, SUBGENRE_CAP)
+    else:
+        top = scores[:top_n]
     if with_percentile:
         return [(cid, score, match_percentile(scores, score)) for cid, score in top]
     return top
+
+
+def proportional_caps(liked_ids, top_n):
+    """Per sub-genre: how many picks it may take, from its share of the likes.
+
+    cap = ceil(top_n x share of likes with that sub-genre) + 1, at least 2.
+    A profile of 9 fantasy shows leaves fantasy uncapped; 3 police shows out
+    of 19 likes allow about 4 police procedurals among 15 picks.
+    """
+    likes = list(dict.fromkeys(liked_ids))
+    counts: dict[str, int] = {}
+    for like in likes:
+        for sub in get_series_tag_subgenres(like):
+            counts[sub] = counts.get(sub, 0) + 1
+    caps = {sub: max(2, math.ceil(top_n * n / len(likes)) + 1) for sub, n in counts.items()}
+    return caps, 2  # caps per sub-genre, default for sub-genres none of the likes have
+
+
+def cap_by_subgenre(scored, top_n, cap):
+    """Best-first, skipping a pick once its leading sub-genre reached its cap.
+
+    `cap` is a number, or (caps per sub-genre, default) from proportional_caps.
+    The leading sub-genre is the first in taxonomy order. Skipped picks fill
+    any places left at the end, so the list is always `top_n` long.
+    """
+    caps, default = cap if isinstance(cap, tuple) else ({}, cap)
+    order = {s.slug: i for i, s in enumerate(SUBGENRES)}
+    counts: dict[str, int] = {}
+    picked, skipped = [], []
+    for item in scored:
+        subs = sorted(get_series_tag_subgenres(item[0]), key=lambda s: order.get(s, 99))
+        lead = subs[0] if subs else None
+        if lead is not None and counts.get(lead, 0) >= caps.get(lead, default):
+            skipped.append(item)
+            continue
+        if lead is not None:
+            counts[lead] = counts.get(lead, 0) + 1
+        picked.append(item)
+        if len(picked) == top_n:
+            return picked
+    return picked + skipped[: top_n - len(picked)]
 
 
 def match_percentile(scores, score):
