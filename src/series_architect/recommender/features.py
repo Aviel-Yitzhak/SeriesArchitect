@@ -6,6 +6,7 @@ These vectors are used to calculate cosine similarity between series.
 """
 
 import logging
+import math
 import time
 from math import log10
 
@@ -16,6 +17,7 @@ from series_architect.recommender import quality
 from series_architect.recommender.constants import (
     DECADE_DIFF_MAX,
     FEATURE_WEIGHTS,
+    KEYWORD_MODE,
     SEASONS_DIFF_MAX,
     TOP_KEYWORDS_COUNT,
     USE_SUBGENRES,
@@ -42,6 +44,9 @@ _KEYWORDS_CACHE = {}
 _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 
 _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
+_KEYWORDS_ALL = {}  # tmdb_id -> all keyword ids
+_KEYWORD_IDF = {}  # keyword id -> inverse document frequency over the catalog
+keyword_mode = KEYWORD_MODE
 
 # Switches for the offline eval (compare genre models on the same data):
 #   taxonomy_enabled      genre feature uses IMDb-style main genres (series_tags)
@@ -66,6 +71,8 @@ def clear_cache():
     _KEYWORDS_CACHE = {}
     _SUBGENRES_CACHE = {}
     _TAGS_CACHE = {}
+    _KEYWORDS_ALL.clear()
+    _KEYWORD_IDF.clear()
     quality.clear_cache()
     _cache_loaded_at = time.monotonic()
 
@@ -132,6 +139,9 @@ def preload_series_data(tmdb_ids):
         _KEYWORDS_CACHE[(tid, TOP_KEYWORDS_COUNT)] = set(
             list(keywords_map.get(tid, set()))[:TOP_KEYWORDS_COUNT]
         )
+        _KEYWORDS_ALL[tid] = keywords_map.get(tid, set())
+    if not _KEYWORD_IDF:
+        _load_keyword_idf()
 
     # 4. Sub-genres for the merged "Sci-Fi & Fantasy" genre, from all keywords
     sf_ids = [tid for tid in ids_to_fetch if SCI_FI_FANTASY_GENRE_ID in _GENRES_CACHE[tid]]
@@ -145,6 +155,13 @@ def preload_series_data(tmdb_ids):
 
     # 6. Quality prior (etl/quality.py)
     quality.preload(ids_to_fetch)
+
+
+def _load_keyword_idf():
+    """idf = ln((N + 1) / (df + 1)) + 1 over every series in the catalog."""
+    total = fetch_query("SELECT count(*) FROM series")[0][0]
+    for kid, df in fetch_query("SELECT keyword_id, count(*) FROM series_keywords GROUP BY keyword_id"):
+        _KEYWORD_IDF[kid] = math.log((total + 1) / (df + 1)) + 1
 
 
 def _load_tags(tmdb_ids):
@@ -348,13 +365,35 @@ def calculate_genres_similarity(tmdb_id_a, tmdb_id_b):
     return jaccard_similarity(genres_a, genres_b)
 
 
+def weighted_jaccard(set_a, set_b, weight):
+    if not set_a or not set_b:
+        return 0.0
+    shared = sum(weight(k) for k in set_a & set_b)
+    if not shared:
+        return 0.0
+    return shared / sum(weight(k) for k in set_a | set_b)
+
+
+def _all_keywords(tmdb_id):
+    if tmdb_id not in _KEYWORDS_ALL:
+        _KEYWORDS_ALL[tmdb_id] = get_series_keywords(tmdb_id)
+    return _KEYWORDS_ALL[tmdb_id]
+
+
 def calculate_keywords_similarity(tmdb_id_a, tmdb_id_b):
     """
-    Calculate keywords similarity using Jaccard index on top keywords.
+    Keyword similarity. "idf" mode: weighted Jaccard over all keywords, where
+    a keyword's weight is its inverse document frequency, so sharing "heist"
+    says more than sharing "police". "top10": plain Jaccard on 10 keywords.
 
     Returns:
         float: Similarity score between 0 and 1
     """
+    if keyword_mode == "idf":
+        default = max(_KEYWORD_IDF.values(), default=1.0)
+        return weighted_jaccard(
+            _all_keywords(tmdb_id_a), _all_keywords(tmdb_id_b), lambda k: _KEYWORD_IDF.get(k, default)
+        )
     keywords_a = get_series_keywords(tmdb_id_a, top_n=TOP_KEYWORDS_COUNT)
     keywords_b = get_series_keywords(tmdb_id_b, top_n=TOP_KEYWORDS_COUNT)
 

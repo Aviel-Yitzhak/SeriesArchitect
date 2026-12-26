@@ -15,11 +15,14 @@ from series_architect.recommender.constants import (
     RATING_DISLIKE,
     RATING_LIKE,
     SCORE_AGGREGATION,
+    SUBGENRE_CAP,
 )
 from series_architect.recommender.features import (
     calculate_similarities_batch,
     calculate_weighted_similarity,
+    get_series_tag_subgenres,
 )
+from series_architect.recommender.taxonomy import SUBGENRES
 
 logger = logging.getLogger(__name__)
 
@@ -327,11 +330,34 @@ def get_recommendations(
     # Calculate scores
     scores = calculate_recommendation_scores(user_profile, filtered_candidates, weights)
 
-    # Return top N
-    top = scores[:top_n]
+    # Return top N (with at most SUBGENRE_CAP picks per leading sub-genre)
+    top = cap_by_subgenre(scores, top_n, SUBGENRE_CAP) if SUBGENRE_CAP else scores[:top_n]
     if with_percentile:
         return [(cid, score, match_percentile(scores, score)) for cid, score in top]
     return top
+
+
+def cap_by_subgenre(scored, top_n, cap):
+    """Best-first, skipping a pick once `cap` picks already share its leading sub-genre.
+
+    The leading sub-genre is the first in taxonomy order. Skipped picks fill
+    any places left at the end, so the list is always `top_n` long.
+    """
+    order = {s.slug: i for i, s in enumerate(SUBGENRES)}
+    counts: dict[str, int] = {}
+    picked, skipped = [], []
+    for item in scored:
+        subs = sorted(get_series_tag_subgenres(item[0]), key=lambda s: order.get(s, 99))
+        lead = subs[0] if subs else None
+        if lead is not None and counts.get(lead, 0) >= cap:
+            skipped.append(item)
+            continue
+        if lead is not None:
+            counts[lead] = counts.get(lead, 0) + 1
+        picked.append(item)
+        if len(picked) == top_n:
+            return picked
+    return picked + skipped[: top_n - len(picked)]
 
 
 def match_percentile(scores, score):

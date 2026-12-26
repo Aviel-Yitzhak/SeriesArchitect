@@ -35,6 +35,11 @@ penalty; recommender/quality.py), e.g. blend50~hybrid+q0b0 for none. Without
 it the production values apply. Extra metrics: award winners, low-binge
 series and mean quality in the top N.
 
+Flags can follow with "!": !kwtop10 (old keyword similarity on 10 arbitrary
+keywords instead of IDF over all keywords), !cap<N> (at most N picks per
+leading sub-genre). Broad profiles: 20 likes from four different tastes.
+Showcase profiles from docs/eval/showcase.json are printed title by title.
+
 Variant syntax: aggregation[@weights][~mode], where mode is tmdb (raw TMDB
 genres), sfsplit (TMDB with Sci-Fi & Fantasy split), hybrid (sfsplit plus
 the sub-genre feature) or empty (IMDb-style main genres and sub-genres),
@@ -52,6 +57,7 @@ import math
 import random
 import time
 from itertools import combinations
+from pathlib import Path
 
 import requests
 
@@ -60,11 +66,16 @@ from series_architect.etl.tmdb import tmdb_headers
 from series_architect.recommender import features, quality
 from series_architect.recommender.features import (
     calculate_weighted_similarity,
+    get_series_data,
     get_series_genres,
     get_series_tag_subgenres,
     preload_series_data,
 )
-from series_architect.recommender.similarity import aggregate_similarities, diversify_by_taste
+from series_architect.recommender.similarity import (
+    aggregate_similarities,
+    cap_by_subgenre,
+    diversify_by_taste,
+)
 from series_architect.recommender.taxonomy import SUBGENRE_BY_SLUG
 
 logger = logging.getLogger(__name__)
@@ -74,6 +85,7 @@ LIKES_PER_PROFILE = 10
 MIN_GROUP_SIZE = 8  # seed + at least 7 catalog recommendations
 SEED_POOL = 200  # most popular series considered as seeds
 MIXED_PROFILES = 60
+BROAD_PROFILES = 40  # 4 seeds x 5 likes = a varied 20-like profile
 RANDOM_SEED = 7
 SUBGENRE_PROFILES = 4  # per sub-genre
 SUBGENRE_LIKES = 9
@@ -171,6 +183,23 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
         tb = [x for x in groups[b][half:] if x not in likes]
         if ta and tb:
             profiles.append({"kind": "mixed", "seeds": [a, b], "likes": likes, "targets": [ta, tb]})
+
+    # Broad taste: four seeds with four different primary genres, 5 likes each,
+    # like a visitor who likes 20 varied shows.
+    rng.shuffle(seeds)
+    for _ in range(BROAD_PROFILES * 20):
+        if len([p for p in profiles if p["kind"] == "broad"]) >= BROAD_PROFILES:
+            break
+        chosen = rng.sample(seeds, 4)
+        if len({primary_genre(s) for s in chosen}) < 4:
+            continue
+        likes, targets = [], []
+        for s in chosen:
+            likes += [x for x in groups[s][:5] if x not in likes]
+        for s in chosen:
+            targets.append([x for x in groups[s][5:] if x not in likes])
+        if all(targets):
+            profiles.append({"kind": "broad", "seeds": chosen, "likes": likes, "targets": targets})
     return profiles
 
 
@@ -272,15 +301,17 @@ GENRE_MODES = {  # suffix -> (taxonomy_enabled, subgenres_enabled, tag_subgenres
 
 
 class SimilarityCache:
-    def __init__(self, weights=None, mode=""):
+    def __init__(self, weights=None, mode="", keyword_mode="idf"):
         self.weights = weights
         self.flags = GENRE_MODES[mode]
+        self.keyword_mode = keyword_mode
         self._cache: dict[tuple[int, int], float] = {}
 
     def __call__(self, a: int, b: int) -> float:
         key = (a, b) if a < b else (b, a)
         if key not in self._cache:
             features.taxonomy_enabled, features.subgenres_enabled, features.tag_subgenres_enabled = self.flags
+            features.keyword_mode = self.keyword_mode
             self._cache[key] = calculate_weighted_similarity(a, b, self.weights)
         return self._cache[key]
 
@@ -308,16 +339,25 @@ def rank(
     return scored
 
 
+def top_of(ranked, cap=None):
+    return [c for c, _ in (cap_by_subgenre(ranked, TOP_N, cap) if cap else ranked[:TOP_N])]
+
+
 def evaluate(
-    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None)
+    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None), cap=None
 ) -> dict:
     recalls, hits, ndcgs, spreads, list_sims, balanced = [], [], [], [], [], []
     awarded, low_binge, qualities = [], [], []
     seen = set()
-    by_kind = {"single": [], "mixed": []}
+    by_kind = {"single": [], "mixed": [], "broad": []}
+    broad_balance, lead_share = [], []
+    order = {s.slug: i for i, s in enumerate(SUBGENRE_BY_SLUG.values())}
     for p in profiles:
         ranked = rank(p["likes"], catalog, sim, method, prior)
-        top = [c for c, _ in ranked[:TOP_N]]
+        top = top_of(ranked, cap)
+        leads = [min(get_series_tag_subgenres(c), key=lambda s: order.get(s, 99), default=None) for c in top]
+        leads = [x for x in leads if x]
+        lead_share.append(max((leads.count(x) for x in set(leads)), default=0) / TOP_N)
         seen.update(top)
         awarded.append(sum(quality.get(c)[2] > 0 for c in top) / TOP_N)
         low_binge.append(sum(quality.get(c)[1] for c in top) / TOP_N)
@@ -336,6 +376,8 @@ def evaluate(
         by_kind[p["kind"]].append(recall)
         if p["kind"] == "mixed":
             balanced.append(1.0 if all(any(c in set(g) for c in top) for g in p["targets"]) else 0.0)
+        if p["kind"] == "broad":
+            broad_balance.append(sum(any(c in set(g) for c in top) for g in p["targets"]) / len(p["targets"]))
 
     def avg(xs):
         return round(sum(xs) / len(xs), 4) if xs else None
@@ -346,6 +388,9 @@ def evaluate(
         f"recall@{TOP_N}": avg(recalls),
         f"recall@{TOP_N} single": avg(by_kind["single"]),
         f"recall@{TOP_N} mixed": avg(by_kind["mixed"]),
+        f"recall@{TOP_N} broad (20 likes)": avg(by_kind["broad"]),
+        "broad: tastes represented": avg(broad_balance),
+        "largest same-sub-genre share": avg(lead_share),
         f"hit@{TOP_N}": avg(hits),
         f"ndcg@{TOP_N}": avg(ndcgs),
         "mixed balance": avg(balanced),
@@ -359,17 +404,41 @@ def evaluate(
 
 
 def subgenre_purity(
-    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None)
+    profiles: list[dict], catalog: list[int], sim: SimilarityCache, method: str, prior=(None, None), cap=None
 ) -> dict:
     by_sub: dict[str, list[float]] = {}
     for p in profiles:
-        top = [c for c, _ in rank(p["likes"], catalog, sim, method, prior)[:TOP_N]]
+        top = top_of(rank(p["likes"], catalog, sim, method, prior), cap)
         share = sum(p["subgenre"] in get_series_tag_subgenres(c) for c in top) / TOP_N
         by_sub.setdefault(p["name"], []).append(share)
     all_shares = [x for v in by_sub.values() for x in v]
     out = {"sub-genre purity": round(sum(all_shares) / len(all_shares), 4) if all_shares else None}
     out.update({f"purity {name}": round(sum(v) / len(v), 4) for name, v in sorted(by_sub.items())})
     return out
+
+
+SHOWCASE_FILE = Path(__file__).resolve().parents[3] / "docs" / "eval" / "showcase.json"
+
+
+def load_showcase(catalog: list[int]) -> dict[str, list[int]]:
+    """Hand-written profiles (docs/eval/showcase.json) by title, for reading the picks."""
+    if not SHOWCASE_FILE.exists():
+        return {}
+    by_title: dict[str, int] = {}
+    for c in sorted(catalog, key=lambda c: -((get_series_data(c) or {}).get("popularity") or 0)):
+        by_title.setdefault((_title(c) or "").lower(), c)
+    out = {}
+    for name, titles in json.loads(SHOWCASE_FILE.read_text()).items():
+        ids = [by_title[t.lower()] for t in titles if t.lower() in by_title]
+        missing = [t for t in titles if t.lower() not in by_title]
+        if missing:
+            logger.info("Showcase %s: not in catalog: %s", name, missing)
+        out[name] = ids
+    return out
+
+
+def _title(tmdb_id: int) -> str | None:
+    return (get_series_data(tmdb_id) or {}).get("title_en")
 
 
 def _parse_prior(spec: str) -> tuple[float | None, float | None]:
@@ -391,7 +460,7 @@ def to_markdown(results: list[dict]) -> str:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", default="blend50~hybrid+q0b0,blend50~hybrid")
+    parser.add_argument("--variants", default="blend50~hybrid!kwtop10,blend50~hybrid")
     parser.add_argument("--out", default="eval-results.json")
     args = parser.parse_args()
 
@@ -401,34 +470,50 @@ def main():
     groups = build_groups(catalog)
     profiles = build_profiles(groups)
     logger.info(
-        "Profiles: %d single, %d mixed (from %d seed groups)",
+        "Profiles: %d single, %d mixed, %d broad (from %d seed groups)",
         sum(p["kind"] == "single" for p in profiles),
         sum(p["kind"] == "mixed" for p in profiles),
+        sum(p["kind"] == "broad" for p in profiles),
         len(groups),
     )
 
     sub_profiles = build_subgenre_profiles(catalog)
     logger.info("Sub-genre profiles: %d", len(sub_profiles))
 
+    showcase = load_showcase(catalog)
+    showcase_out: dict[str, dict[str, list[str]]] = {}
     sims = {}
     results = []
     for variant in args.variants.split(","):
         variant = variant.strip()
+        label = variant
+        variant, *flags = variant.split("!")  # e.g. blend50~hybrid!kwtop10!cap3
+        kw_mode = "top10" if "kwtop10" in flags else "idf"
+        cap = next((int(f[3:]) for f in flags if f.startswith("cap")), None)
         variant, _, prior_spec = variant.partition("+")  # e.g. blend50~hybrid+q0.1b0.15
         prior = _parse_prior(prior_spec)
         spec, _, mode = variant.partition("~")  # e.g. blend50@sub10~tmdb
         method, _, preset = spec.partition("@")
-        key = (preset or None, mode)
+        key = (preset or None, mode, kw_mode)
         if key not in sims:
-            sims[key] = SimilarityCache(WEIGHT_PRESETS[preset] if preset else None, mode=mode)
+            sims[key] = SimilarityCache(
+                WEIGHT_PRESETS[preset] if preset else None, mode=mode, keyword_mode=kw_mode
+            )
         started = time.time()
-        res = evaluate(profiles, catalog, sims[key], method, prior)
-        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior))
-        res["variant"] = variant + (f"+{prior_spec}" if prior_spec else "")
+        res = evaluate(profiles, catalog, sims[key], method, prior, cap)
+        res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior, cap))
+        res["variant"] = label
         results.append(res)
+        for name, likes in showcase.items():
+            top = top_of(rank(likes, catalog, sims[key], method, prior), cap)
+            showcase_out.setdefault(name, {})[label] = [_title(c) for c in top]
         logger.info("%s done in %.0fs", variant, time.time() - started)
 
     table = to_markdown(results)
+    for name, by_variant in showcase_out.items():
+        table += f"\n\n### Showcase: {name}\n\n" + "\n".join(
+            f"- **{label}**: " + "; ".join(titles) for label, titles in by_variant.items()
+        )
     print("\n=== EVAL RESULTS ===\n" + table + "\n=== END EVAL RESULTS ===")
     with open(args.out, "w") as f:
         json.dump({"results": results, "profiles": profiles}, f)

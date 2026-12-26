@@ -130,3 +130,13 @@ USE_TAXONOMY_SUBGENRES = True
 # (etl/quality.py). Small on purpose: similarity decides, quality breaks ties.
 QUALITY_BOOST = 0.15
 LOW_BINGE_PENALTY = 0.15
+
+# Keyword similarity. "idf": all of a series' keywords, weighted Jaccard where
+# rare keywords (heist, cartel) count more than common ones (police, murder).
+# "top10": the old behavior, which kept 10 arbitrary keywords per series (in
+# practice the lowest ids, i.e. the oldest and most generic keywords).
+KEYWORD_MODE = "idf"
+
+# At most this many picks may share the same leading sub-genre, so 19 varied
+# likes do not come back as 9 police procedurals. None = no cap.
+SUBGENRE_CAP = None

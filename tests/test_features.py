@@ -29,6 +29,7 @@ def load(*items, genres=None, keywords=None):
         features._SERIES_CACHE[tid] = item
         features._GENRES_CACHE[tid] = set(genres.get(tid, ()))
         features._KEYWORDS_CACHE[(tid, TOP_KEYWORDS_COUNT)] = set(keywords.get(tid, ()))
+        features._KEYWORDS_ALL[tid] = set(keywords.get(tid, ()))
 
 
 @pytest.mark.parametrize(
@@ -105,3 +106,25 @@ def test_cache_expires_after_ttl(monkeypatch):
     )
     features._expire_cache_if_stale()
     assert features._SERIES_CACHE == {}
+
+
+def test_idf_keywords_value_rare_overlap_more(monkeypatch):
+    features.clear_cache()
+    # 1 and 2 share a common keyword (10); 1 and 3 share a rare one (20)
+    features._KEYWORDS_ALL.update({1: {10, 20, 30}, 2: {10, 40, 50}, 3: {20, 60, 70}})
+    features._KEYWORD_IDF.update({10: 1.1, 20: 4.0, 30: 3.0, 40: 3.0, 50: 3.0, 60: 3.0, 70: 3.0})
+    monkeypatch.setattr(features, "keyword_mode", "idf")
+    assert features.calculate_keywords_similarity(1, 3) > features.calculate_keywords_similarity(1, 2)
+    features.clear_cache()
+
+
+def test_cap_by_subgenre_limits_one_kind():
+    from series_architect.recommender.similarity import cap_by_subgenre
+
+    features.clear_cache()
+    for tid in range(1, 7):
+        features._TAGS_CACHE[tid] = ({"Crime"}, {"police-procedural"} if tid <= 4 else {"heist-con"})
+    scored = [(t, 1 - t / 10) for t in range(1, 7)]
+    assert [t for t, _ in cap_by_subgenre(scored, 4, 2)] == [1, 2, 5, 6]
+    assert [t for t, _ in cap_by_subgenre(scored, 6, 2)] == [1, 2, 5, 6, 3, 4]
+    features.clear_cache()

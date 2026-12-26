@@ -5,6 +5,8 @@ name: Evaluate recommendations
 # catalog-refresh.yml. Read-only: it never writes to the database.
 
 on:
+  push:
+    branches: [fix/keywords-idf]
   workflow_dispatch:
     inputs:
       variants:
@@ -31,7 +33,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid+q0b0,blend50~hybrid' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid!kwtop10,blend50~hybrid,blend70~hybrid,top3~hybrid,blend50~hybrid!cap3,blend50~hybrid!cap4' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
