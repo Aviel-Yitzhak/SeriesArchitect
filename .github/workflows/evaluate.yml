@@ -33,8 +33,12 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid!kwtop10,blend50~hybrid,blend70~hybrid,top3~hybrid,blend50~hybrid!cap3,blend50~hybrid!cap4' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
+      - name: Diagnose the showcase profile
+        run: |
+          python -m series_architect.evaluation.diagnose | tee diagnose.log
+          sed -n '/=== DIAGNOSE ===/,/=== END DIAGNOSE ===/p' diagnose.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: eval-results
