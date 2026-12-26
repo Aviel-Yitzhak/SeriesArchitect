@@ -19,7 +19,7 @@ People in Israel who watch series on more than one service, know what they like,
 
 ## How it works
 
-1. **Narrow it down (optional).** Filter chips for language (English, Hebrew, Spanish, Japanese), decade and genre stay pinned while you scroll.
+1. **Narrow it down (optional).** Filter chips for language (English, Hebrew, Spanish, Japanese, Other), decade and genre stay pinned while you scroll.
 2. **Rate what you know.** Thumbs up (green) or down (red) on series you've watched. A progress bar tracks your likes.
 3. **Get 15 picks.** The top pick gets a card of its own, and every pick opens a details window.
 
@@ -122,6 +122,8 @@ What this showed:
 | 30% / 30% | 31.1% | 91.2% | 43.8% | 4.1% | 0.46 |
 
 The shipped setting lifts award winners in the top 15 by about 44% and cuts low-binge shows by about a third. The cost is 2% of recall (TMDB's co-watching data also links talk shows to other talk shows), and the hit rate rises. A heavier penalty is an easy switch (`LOW_BINGE_PENALTY`) if interviews show people still see too many of these. Awards favor English series: Wikidata has awards for only 9 of the 292 Hebrew series.
+
+**Catalog coverage (2026-12-26).** The catalog had been filled from TMDB's "popular" lists, which follow what is trending this week: talk shows, daily soaps and kids' shows. Acclaimed series that ended years ago were missing, Mr. Robot among them. Against IMDb's most-voted TV series (`evaluation/coverage_audit.py`), the catalog held 78% of the top 100, 45% of the top 500 and 30% of the top 1,000. The refresh now adds every missing series from IMDb's top 1,000 (looked up in TMDB by IMDb id), plus the 200 Hebrew series with the most TMDB votes, because Israeli shows have few IMDb votes. Series in languages beyond the four main ones are now in, behind an "Other" language filter.
 
 **Fifth round: two bugs and a co-watch signal (2026-12-26).** The owner tried 19 varied favourites (Game of Thrones, Breaking Bad, The Office, Severance, Lucifer...) and got back 9 network police procedurals (Bones, Castle, The Mentalist...). A per-feature breakdown of the scores (`evaluation/diagnose.py`) found two bugs and one structural problem:
 
@@ -250,6 +252,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | Catalog: IMDb's 1,000 most-voted series and the best-known Hebrew series added (was 30% of IMDb's top 1,000); "Other" language filter. |
 | 2026-12-26 | Algorithm: fixed embedding (never loaded) and keyword (10 arbitrary keywords) bugs; added co-watch signal (TMDB recommendations, 35%), proportional variety cap, quality boost up to +50%. |
 | 2026-12-24 | Ranking: quality boost (IMDb rating + Wikidata awards, up to +15%) and low-binge penalty (talk, news, kids, reality; -15%) on picks and the rating page. Landing shows six all-time great series. |
 | 2026-12-24 | Genres: IMDb main genres and 46 sub-genres (keywords, with an embedding fallback) shown on the site and filterable; sub-genres added to scoring at 10%. Recall about the same, sub-genre purity 34% → 58%. |
