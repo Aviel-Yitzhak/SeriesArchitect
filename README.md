@@ -151,6 +151,16 @@ The fix adds a **co-watch signal** from TMDB's recommendations (`etl/cowatch.py`
 
 The shipped mix keeps the old share of award winners and quality, with 1.7 times the recall. Award-ceremony broadcasts (Golden Globe Awards, AVN Awards) are now hidden from the rating page and the picks (`series.excluded`, reversible).
 
+**Quality relative to language (2026-12-27).** Israeli shows have few IMDb votes and almost no awards on Wikidata, so the quality boost favoured English shows. The quality the boost uses is now half the raw score and half the series' percentile *within its own language*, so the best Israeli shows are boosted like the best of their language.
+
+| Language weight | Recall (all) | Award winners | Hebrew seeds: recall | Hebrew seeds: Hebrew share of picks |
+| --- | --- | --- | --- | --- |
+| 0 (before) | 35.1% | 54.2% | 21.9% | 6.0% |
+| **0.5 (shipped)** | 34.5% | 51.8% | 20.2% | 10.9% |
+| 0.7 | 34.4% | 50.7% | 20.2% | 12.7% |
+
+On the Israeli showcase, Israeli shows now lead (Unchained, When Heroes Fly, Shababnikim). Recall for Hebrew seeds dips slightly because TMDB's lists for Israeli shows point mostly to English ones. Picks that match where the viewer is from were judged worth that. Interviews with Israeli users should test this.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -262,6 +272,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | Quality boost relative to language (half raw score, half percentile within the series' language): Hebrew share of picks for Hebrew-seeded profiles 6% → 11%. |
 | 2026-12-27 | Algorithm: co-watch 35% → 25%, quality boost up to +100%; award winners in the top 15 back from 29% to 54%. Award-ceremony broadcasts hidden. |
 | 2026-12-26 | Picks: a trophy on the poster of every series that won a prestigious TV award (Primetime Emmy, Golden Globe, BAFTA TV, International Emmy, Peabody, Israeli TV Academy), and "Won 4 Emmys · 1 Golden Globe" in its description. Data from Wikidata. |
 | 2026-12-26 | Catalog: IMDb's 1,000 most-voted series and the best-known Hebrew series added (was 30% of IMDb's top 1,000); "Other" language filter. |
