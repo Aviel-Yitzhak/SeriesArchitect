@@ -45,6 +45,7 @@ _KEYWORDS_CACHE = {}
 _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 
 _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
+_TAG_ROWS = {}  # tmdb_id -> [(tag, kind, source)], for display (service.get_tags)
 _KEYWORDS_ALL = {}  # tmdb_id -> all keyword ids
 _KEYWORD_IDF = {}  # keyword id -> inverse document frequency over the catalog
 _KEYWORD_IDF_MAX = [1.0]  # idf of an unseen keyword (the rarest), computed once per load
@@ -79,6 +80,7 @@ def clear_cache():
     _KEYWORDS_CACHE = {}
     _SUBGENRES_CACHE = {}
     _TAGS_CACHE = {}
+    _TAG_ROWS.clear()
     _KEYWORDS_ALL.clear()
     _KEYWORD_IDF.clear()
     _RECS.clear()
@@ -126,7 +128,7 @@ def _preload_series_data(tmdb_ids):
         SELECT tmdb_id, title_en, overview, popularity, poster_path,
                original_language, origin_country, status, adult,
                first_air_date, last_air_date, number_of_seasons,
-               number_of_episodes, content_rating, vote_average, embedding::text
+               number_of_episodes, content_rating, vote_average, embedding::text, title_he
         FROM series WHERE tmdb_id IN ({placeholders})
     """
     rows = fetch_query(query, tuple(ids_to_fetch))
@@ -148,6 +150,7 @@ def _preload_series_data(tmdb_ids):
             "content_rating": row[13],
             "vote_average": row[14],
             "embedding": _unit_vector(row[15]),
+            "title_he": row[16],
         }
 
     # 2. Bulk load genres
@@ -214,14 +217,23 @@ def _load_tags(tmdb_ids):
     placeholders = ",".join(["%s"] * len(tmdb_ids))
     try:
         rows = fetch_query(
-            f"SELECT tmdb_id, tag, kind FROM series_tags WHERE tmdb_id IN ({placeholders})", tuple(tmdb_ids)
+            f"SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id IN ({placeholders})",
+            tuple(tmdb_ids),
         )
     except Exception:  # table not created yet: fall back to TMDB genres
         logger.warning("series_tags unavailable; using TMDB genres")
         return
-    for tid, tag, kind in rows:
+    for tid, tag, kind, source in rows:
         genres, subs = _TAGS_CACHE.setdefault(tid, (set(), set()))
         (genres if kind == "genre" else subs).add(tag)
+        _TAG_ROWS.setdefault(tid, []).append((tag, kind, source))
+
+
+def cached_tag_rows(tmdb_id):
+    """(tag, kind, source) rows loaded with the catalog, or None if not loaded."""
+    if tmdb_id not in _SERIES_CACHE:
+        return None
+    return _TAG_ROWS.get(tmdb_id, [])
 
 
 def _load_subgenres(tmdb_ids):

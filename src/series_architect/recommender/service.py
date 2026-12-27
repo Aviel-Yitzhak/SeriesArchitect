@@ -11,7 +11,7 @@ import time
 from typing import Any
 
 from series_architect import db
-from series_architect.recommender import features
+from series_architect.recommender import features, quality
 from series_architect.recommender.constants import TOP_N_DEFAULT
 from series_architect.recommender.features import get_series_data, preload_series_data
 from series_architect.recommender.filters import apply_filters
@@ -163,13 +163,20 @@ def get_genre_names(tmdb_ids: list[int], tags=None) -> dict[int, list[str]]:
 
 
 def get_tags(tmdb_ids: list[int]) -> dict[int, tuple[list[str], list[str]]]:
-    """Main genres and sub-genre display names per series, from series_tags."""
-    try:
-        rows = db.fetch_all(
-            "SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
-        )
-    except Exception:  # table not created yet
-        return {}
+    """Main genres and sub-genre display names per series, from series_tags.
+
+    Uses the rows loaded with the catalog when all are cached (no query).
+    """
+    cached = {tid: features.cached_tag_rows(tid) for tid in tmdb_ids}
+    if all(v is not None for v in cached.values()):
+        rows = [(tid, tag, kind, source) for tid, items in cached.items() for tag, kind, source in items]
+    else:
+        try:
+            rows = db.fetch_all(
+                "SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
+            )
+        except Exception:  # table not created yet
+            return {}
     result: dict[int, tuple[list[str], list[str]]] = {}
     # Keyword sub-genres before embedding ones; names in taxonomy order.
     order = {s.slug: i for i, s in enumerate(SUBGENRES)}
@@ -223,7 +230,11 @@ def _tmdb_genre_names(tmdb_ids: list[int]) -> dict[int, list[str]]:
 
 
 def get_titles_and_awards(tmdb_ids: list[int]) -> tuple[dict[int, str], dict[int, dict[str, int]]]:
-    """Hebrew titles and prestigious award wins in one query (enrichment is latency-bound)."""
+    """Hebrew titles and prestigious award wins: from the caches, else one query."""
+    awards_cached = {tid: quality.cached_awards(tid) for tid in tmdb_ids}
+    if all(a is not None for a in awards_cached.values()) and all(t in features._SERIES_CACHE for t in tmdb_ids):
+        titles = {tid: get_series_data(tid).get("title_he") for tid in tmdb_ids}
+        return {t: v for t, v in titles.items() if v}, {t: a for t, a in awards_cached.items() if a}
     try:
         rows = db.fetch_all(
             "SELECT tmdb_id, title_he, major_awards FROM series WHERE tmdb_id = ANY(%s)", (tmdb_ids,)

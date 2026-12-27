@@ -35,12 +35,14 @@ logger = logging.getLogger(__name__)
 # tmdb_id -> (quality, low_binge, award wins, original language)
 _QUALITY_CACHE: dict[int, tuple[float, bool, int, str | None]] = {}
 _PERCENTILE: dict[int, float] = {}
+_AWARDS: dict[int, dict[str, int]] = {}  # prestigious award wins, for display
 language_weight = QUALITY_LANGUAGE_WEIGHT  # switch for the offline eval
 
 
 def clear_cache() -> None:
     _QUALITY_CACHE.clear()
     _PERCENTILE.clear()
+    _AWARDS.clear()
 
 
 def preload(tmdb_ids) -> None:
@@ -59,6 +61,21 @@ def preload(tmdb_ids) -> None:
     for tid, q, low, wins, lang in rows:
         _QUALITY_CACHE[tid] = (float(q or 0.0), bool(low), int(wins or 0), lang)
     _PERCENTILE.clear()
+    try:
+        for tid, awards in fetch_all(
+            "SELECT tmdb_id, major_awards FROM series WHERE tmdb_id = ANY(%s) AND major_awards IS NOT NULL",
+            (ids,),
+        ):
+            _AWARDS[tid] = dict(awards)
+    except Exception:  # column not created yet
+        pass
+
+
+def cached_awards(tmdb_id: int) -> dict[str, int] | None:
+    """Award wins loaded with the catalog ({} if none), or None if not loaded."""
+    if tmdb_id not in _QUALITY_CACHE:
+        return None
+    return _AWARDS.get(tmdb_id, {})
 
 
 def _percentiles() -> dict[int, float]:
