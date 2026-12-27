@@ -72,3 +72,14 @@ def test_language_relative_quality_lifts_the_best_of_a_small_language():
     assert quality.effective_quality(1, 0.5) == pytest.approx(0.95)
     assert quality.effective_quality(4, 0.5) == pytest.approx(0.05)
     quality.clear_cache()
+
+
+def test_rows_and_report_line_up():
+    from series_architect.etl.quality import DB_FIELDS, ROW_FIELDS, build_row, report
+
+    row = build_row(1, 8.5, 2000, 3, 1, 0.8, False, {"Emmy": 3}, True, "Golden Globe Awards", "en")
+    assert len(row) == len(ROW_FIELDS)
+    assert row[DB_FIELDS - 1] is True  # excluded is the last value sent to the database
+    assert row[DB_FIELDS:] == ("Golden Globe Awards", "en")
+    text = report([row, build_row(2, None, None, 0, 0, 0.0, True, None, False, "Bluey", "en")], 7.5)
+    assert "Hidden award-show broadcasts (1)" in text and "Golden Globe Awards" in text
