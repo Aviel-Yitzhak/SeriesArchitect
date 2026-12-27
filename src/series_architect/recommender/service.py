@@ -6,10 +6,12 @@ The web layer calls ``get_recommendations()`` from here.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import Any
 
 from series_architect import db
+from series_architect.recommender import features
 from series_architect.recommender.constants import TOP_N_DEFAULT
 from series_architect.recommender.features import get_series_data, preload_series_data
 from series_architect.recommender.filters import apply_filters
@@ -76,8 +78,7 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
     ids = [row[0] for row in scored_results]
     tags = get_tags(ids)
     genres = get_genre_names(ids, tags)
-    titles_he = get_hebrew_titles(ids)
-    awards = get_major_awards(ids)
+    titles_he, awards = get_titles_and_awards(ids)
 
     recommendations = []
     for row in scored_results:
@@ -110,6 +111,33 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
             }
         )
     return recommendations
+
+
+_WARMING = threading.Event()
+
+
+def warm_up() -> bool:
+    """Load the whole catalog into the caches in a background thread, if needed.
+
+    Called from /health, which the keep-alive workflow polls every 10 minutes,
+    so the 6-hour cache refresh happens off a visitor's request. Returns True
+    when a warm-up was started.
+    """
+    if features.cache_is_warm() or _WARMING.is_set():
+        return False
+    _WARMING.set()
+
+    def run():
+        try:
+            preload_series_data(apply_filters({}))
+            logger.info("Cache warmed: %d series", len(features._SERIES_CACHE))
+        except Exception:
+            logger.exception("Cache warm-up failed")
+        finally:
+            _WARMING.clear()
+
+    threading.Thread(target=run, name="cache-warm-up", daemon=True).start()
+    return True
 
 
 def get_major_awards(tmdb_ids: list[int]) -> dict[int, dict[str, int]]:
@@ -192,6 +220,19 @@ def _tmdb_genre_names(tmdb_ids: list[int]) -> dict[int, list[str]]:
     for tmdb_id, name in rows:
         result.setdefault(tmdb_id, []).append(name)
     return result
+
+
+def get_titles_and_awards(tmdb_ids: list[int]) -> tuple[dict[int, str], dict[int, dict[str, int]]]:
+    """Hebrew titles and prestigious award wins in one query (enrichment is latency-bound)."""
+    try:
+        rows = db.fetch_all(
+            "SELECT tmdb_id, title_he, major_awards FROM series WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
+        )
+    except Exception:  # major_awards not created yet
+        return get_hebrew_titles(tmdb_ids), {}
+    titles = {tid: title for tid, title, _ in rows if title}
+    awards = {tid: dict(a) for tid, _, a in rows if a}
+    return titles, awards
 
 
 def get_hebrew_titles(tmdb_ids: list[int]) -> dict[int, str]:
