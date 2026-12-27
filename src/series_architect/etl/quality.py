@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import json
 import logging
 import math
 import time
@@ -38,7 +39,23 @@ SCHEMA = [
     "ALTER TABLE series ADD COLUMN IF NOT EXISTS award_nominations integer",
     "ALTER TABLE series ADD COLUMN IF NOT EXISTS quality_score real",
     "ALTER TABLE series ADD COLUMN IF NOT EXISTS low_binge boolean",
+    "ALTER TABLE series ADD COLUMN IF NOT EXISTS major_awards jsonb",
 ]
+
+# Prestigious TV awards shown with a trophy on the picks screen. Matched on the
+# English label of the Wikidata award item (categories included, e.g.
+# "Primetime Emmy Award for Outstanding Drama Series"). Order = display order.
+MAJOR_AWARDS = (
+    ("Emmy", ("Primetime Emmy Award",)),
+    ("Golden Globe", ("Golden Globe Award",)),
+    (
+        "BAFTA",
+        ("British Academy Television Award", "BAFTA TV Award", "British Academy Television Craft Award"),
+    ),
+    ("International Emmy", ("International Emmy Award",)),
+    ("Peabody", ("Peabody Award",)),
+    ("Israeli TV Academy", ("Israeli Television Academy Award", "Israeli Academy of Film and Television")),
+)
 
 WIKIDATA_SPARQL = "https://query.wikidata.org/sparql"
 USER_AGENT = "SeriesArchitect/0.2 (https://github.com/Aviel-Yitzhak/SeriesArchitect; portfolio project)"
@@ -111,6 +128,41 @@ def wikidata_awards(imdb_ids: list[str]) -> dict[str, tuple[int, int]]:
     return {k: (v[0], v[1]) for k, v in counts.items()}
 
 
+def award_family(label: str) -> str | None:
+    for family, prefixes in MAJOR_AWARDS:
+        if any(label.startswith(p) for p in prefixes):
+            return family
+    return None
+
+
+def wikidata_major_awards(imdb_ids: list[str]) -> dict[str, dict[str, int]]:
+    """IMDb id -> {award family: number of wins}, prestigious awards only."""
+    out: dict[str, dict[str, int]] = {}
+    for i in range(0, len(imdb_ids), WIKIDATA_BATCH):
+        batch = " ".join(f'"{x}"' for x in imdb_ids[i : i + WIKIDATA_BATCH])
+        rows = _sparql(
+            f"""
+            SELECT ?imdb ?st ?label WHERE {{
+              VALUES ?imdb {{ {batch} }}
+              ?item wdt:P345 ?imdb ; p:P166 ?st .
+              ?st ps:P166 ?award .
+              ?award rdfs:label ?label . FILTER(LANG(?label) = "en")
+            }}
+            """
+        )
+        seen = set()
+        for row in rows:
+            st = row["st"]["value"]
+            family = award_family(row["label"]["value"])
+            if family and st not in seen:
+                seen.add(st)
+                counts = out.setdefault(row["imdb"]["value"], {})
+                counts[family] = counts.get(family, 0) + 1
+        time.sleep(1)
+    order = [f for f, _ in MAJOR_AWARDS]
+    return {k: dict(sorted(v.items(), key=lambda kv: order.index(kv[0]))) for k, v in out.items()}
+
+
 def bayesian_rating(rating: float | None, votes: int | None, mean: float) -> float | None:
     if rating is None or not votes:
         return None
@@ -143,6 +195,7 @@ def main() -> None:
 
     ratings = read_imdb_ratings(args.imdb_ratings, set(imdb_ids)) if args.imdb_ratings else {}
     awards = {} if args.no_wikidata else wikidata_awards(imdb_ids)
+    major = {} if args.no_wikidata else wikidata_major_awards(imdb_ids)
     logger.info("IMDb ratings for %d, Wikidata awards for %d of %d", len(ratings), len(awards), len(imdb_ids))
 
     tags: dict[int, tuple[set, set]] = {}
@@ -163,19 +216,23 @@ def main() -> None:
         q = quality_score(bayesian_rating(rating, votes, mean), wins, noms)
         g, s = tags.get(tid, (set(), set()))
         low = is_low_binge(g, s, tmdb_genres.get(tid, set()))
-        out.append((tid, rating, votes, wins, noms, q, low, title, lang))
+        majors = major.get(imdb)
+        out.append(
+            (tid, rating, votes, wins, noms, q, low, json.dumps(majors) if majors else None, title, lang)
+        )
 
     with db.connection() as conn, conn.cursor() as cur:
         execute_values(
             cur,
             """
             UPDATE series s SET imdb_rating = v.rating, imdb_votes = v.votes, award_wins = v.wins,
-                   award_nominations = v.noms, quality_score = v.q, low_binge = v.low
-            FROM (VALUES %s) AS v(tmdb_id, rating, votes, wins, noms, q, low)
+                   award_nominations = v.noms, quality_score = v.q, low_binge = v.low,
+                   major_awards = v.majors
+            FROM (VALUES %s) AS v(tmdb_id, rating, votes, wins, noms, q, low, majors)
             WHERE s.tmdb_id = v.tmdb_id
             """,
-            [r[:7] for r in out],
-            template="(%s, %s::real, %s::integer, %s, %s, %s, %s)",
+            [r[:8] for r in out],
+            template="(%s, %s::real, %s::integer, %s, %s, %s, %s, %s::jsonb)",
         )
     logger.info("Updated %d series", len(out))
     print("=== QUALITY REPORT ===")
@@ -191,12 +248,12 @@ def report(out, mean) -> str:
         f"With 1+ award win: {sum(r[3] > 0 for r in out)}. With 1+ nomination: {sum(r[4] > 0 for r in out)}. "
         f"Low binge: {sum(r[6] for r in out)}. Mean IMDb rating (1000+ votes): {mean:.2f}\n",
     ]
-    by_lang = Counter(r[8] for r in out)
+    by_lang = Counter(r[9] for r in out)
     lines.append(
         "| Language | Series | Award winners | Low binge | Avg quality |\n| --- | --- | --- | --- | --- |"
     )
     for lang, c in by_lang.most_common():
-        g = [r for r in out if r[8] == lang]
+        g = [r for r in out if r[9] == lang]
         lines.append(
             f"| {lang} | {c} | {sum(r[3] > 0 for r in g)} | {sum(r[6] for r in g)} | "
             f"{sum(r[5] for r in g) / c:.3f} |"
@@ -204,9 +261,12 @@ def report(out, mean) -> str:
     top = sorted(out, key=lambda r: -r[5])[:25]
     lines.append("\n### Top 25 by quality\n\n| Series | IMDb | Votes | Wins | Noms | Quality | Low binge |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- |")
-    lines += [f"| {r[7]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]} |" for r in top]
+    lines += [f"| {r[8]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]} |" for r in top]
     low = [r for r in out if r[6]][:30]
-    lines.append("\n### Low binge (first 30)\n\n" + ", ".join(str(r[7]) for r in low))
+    lines.append("\n### Low binge (first 30)\n\n" + ", ".join(str(r[8]) for r in low))
+    majors = [r for r in out if r[7]]
+    lines.append(f"\n### Prestigious award winners: {len(majors)}\n")
+    lines += [f"- {r[8]}: {r[7]}" for r in sorted(majors, key=lambda r: -sum(json.loads(r[7]).values()))[:40]]
     return "\n".join(lines)
 
 

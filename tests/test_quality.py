@@ -31,3 +31,14 @@ def test_prior_is_small_and_ordered(monkeypatch):
     assert quality.prior(3, 0.1, 0.15) == pytest.approx(0.85)
     assert quality.prior(99, 0.1, 0.15) == pytest.approx(1.0)  # unknown series: no prior
     quality.clear_cache()
+
+
+def test_award_family_matches_categories_and_skips_minor_awards():
+    from series_architect.etl.quality import award_family
+
+    assert award_family("Primetime Emmy Award for Outstanding Drama Series") == "Emmy"
+    assert award_family("Golden Globe Award for Best Television Series – Drama") == "Golden Globe"
+    assert award_family("International Emmy Award for Best Drama Series") == "International Emmy"
+    assert award_family("British Academy Television Award for Best Drama Series") == "BAFTA"
+    assert award_family("Daytime Emmy Award for Outstanding Drama Series") is None
+    assert award_family("Saturn Award for Best Network Television Series") is None
