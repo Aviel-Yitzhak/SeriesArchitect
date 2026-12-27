@@ -35,7 +35,8 @@ penalty; recommender/quality.py), e.g. blend50~hybrid+q0b0 for none. Without
 it the production values apply. Extra metrics: award winners, low-binge
 series and mean quality in the top N.
 
-Flags can follow with "!": !pcap (proportional sub-genre caps, as in
+Flags can follow with "!": !qlang<w> (language-relative quality share),
+!pcap (proportional sub-genre caps, as in
 production when SUBGENRE_CAP = "proportional"), !kwtop10 (old keyword similarity on 10 arbitrary
 keywords instead of IDF over all keywords), !embzero (embeddings off, which
 is how production ran until 2026-12-26 because preloaded series had none),
@@ -67,6 +68,7 @@ import requests
 from series_architect.db import fetch_all
 from series_architect.etl.tmdb import tmdb_headers
 from series_architect.recommender import features, quality
+from series_architect.recommender.constants import QUALITY_LANGUAGE_WEIGHT
 from series_architect.recommender.features import (
     calculate_weighted_similarity,
     get_series_data,
@@ -132,6 +134,30 @@ def build_groups(catalog: list[int]) -> dict[int, list[int]]:
         if len(recs) + 1 >= MIN_GROUP_SIZE:
             groups[seed] = [seed, *recs]
     return groups
+
+
+HEBREW_SEED_POOL = 120
+HEBREW_MIN_GROUP = 6  # Hebrew series have short recommendation lists
+
+
+def build_hebrew_profiles(catalog: list[int]) -> list[dict]:
+    """Single-taste profiles seeded by the most popular Hebrew series.
+
+    The main test set is built from the 200 most popular series, which are
+    almost all English, so Hebrew series were barely tested.
+    """
+    in_catalog = set(catalog)
+    hebrew = [c for c in catalog if (get_series_data(c) or {}).get("original_language") == "he"]
+    profiles = []
+    for seed in hebrew[:HEBREW_SEED_POOL]:
+        recs = [x for x in tmdb_recommendations(seed) if x in in_catalog and x != seed]
+        group = [seed, *recs]
+        if len(group) < HEBREW_MIN_GROUP:
+            continue
+        likes = group[: max(3, len(group) // 2)]
+        targets = [x for x in group if x not in likes]
+        profiles.append({"kind": "hebrew", "seeds": [seed], "likes": likes, "targets": [targets]})
+    return profiles
 
 
 def primary_genre(tmdb_id: int) -> str | None:
@@ -419,7 +445,8 @@ def evaluate(
     recalls, hits, ndcgs, spreads, list_sims, balanced = [], [], [], [], [], []
     awarded, low_binge, qualities = [], [], []
     seen = set()
-    by_kind = {"single": [], "mixed": [], "broad": []}
+    by_kind = {"single": [], "mixed": [], "broad": [], "hebrew": []}
+    hebrew_share = []
     broad_balance, lead_share = [], []
     order = {s.slug: i for i, s in enumerate(SUBGENRE_BY_SLUG.values())}
     for p in profiles:
@@ -446,6 +473,10 @@ def evaluate(
         by_kind[p["kind"]].append(recall)
         if p["kind"] == "mixed":
             balanced.append(1.0 if all(any(c in set(g) for c in top) for g in p["targets"]) else 0.0)
+        if p["kind"] == "hebrew":
+            hebrew_share.append(
+                sum((get_series_data(c) or {}).get("original_language") == "he" for c in top) / TOP_N
+            )
         if p["kind"] == "broad":
             broad_balance.append(sum(any(c in set(g) for c in top) for g in p["targets"]) / len(p["targets"]))
 
@@ -459,6 +490,7 @@ def evaluate(
         f"recall@{TOP_N} single": avg(by_kind["single"]),
         f"recall@{TOP_N} mixed": avg(by_kind["mixed"]),
         f"recall@{TOP_N} broad (20 likes)": avg(by_kind["broad"]),
+        "Hebrew share of picks": avg(hebrew_share),
         "broad: tastes represented": avg(broad_balance),
         "largest same-sub-genre share": avg(lead_share),
         f"hit@{TOP_N}": avg(hits),
@@ -550,6 +582,8 @@ def main():
     preload_series_data(catalog)
     groups = build_groups(catalog)
     profiles = build_profiles(groups)
+    hebrew_profiles = build_hebrew_profiles(catalog)
+    logger.info("Hebrew profiles: %d", len(hebrew_profiles))
     logger.info(
         "Profiles: %d single, %d mixed, %d broad (from %d seed groups)",
         sum(p["kind"] == "single" for p in profiles),
@@ -558,7 +592,7 @@ def main():
         len(groups),
     )
 
-    EVAL_BLOCKED.update(seed for p in profiles for seed in p["seeds"])
+    EVAL_BLOCKED.update(seed for p in profiles + hebrew_profiles for seed in p["seeds"])
     logger.info("Co-watch lists blocked for %d seeds", len(EVAL_BLOCKED))
     sub_profiles = build_subgenre_profiles(catalog)
     logger.info("Sub-genre profiles: %d", len(sub_profiles))
@@ -573,6 +607,10 @@ def main():
         variant, *flags = variant.split("!")  # e.g. blend50~hybrid!kwtop10!cap3
         kw_mode = "top10" if "kwtop10" in flags else "idf"
         emb_mode = "zero" if "embzero" in flags else "half" if "embhalf" in flags else "cos"
+        # !qlang<w>: language-relative quality share, e.g. !qlang0.5
+        quality.language_weight = next(
+            (float(f[5:]) for f in flags if f.startswith("qlang")), QUALITY_LANGUAGE_WEIGHT
+        )
         cap = next((int(f[3:]) for f in flags if f.startswith("cap")), None)
         proportional = "pcap" in flags
         variant, _, prior_spec = variant.partition("+")  # e.g. blend50~hybrid+q0.1b0.15
@@ -589,6 +627,11 @@ def main():
             )
         started = time.time()
         res = evaluate(profiles, catalog, sims[key], method, prior, cap, proportional)
+        if hebrew_profiles:
+            heb = evaluate(hebrew_profiles, catalog, sims[key], method, prior, cap, proportional)
+            res[f"Hebrew seeds ({len(hebrew_profiles)}): recall@{TOP_N}"] = heb[f"recall@{TOP_N}"]
+            res[f"Hebrew seeds: hit@{TOP_N}"] = heb[f"hit@{TOP_N}"]
+            res["Hebrew seeds: Hebrew share of picks"] = heb["Hebrew share of picks"]
         res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior, cap, proportional))
         res["variant"] = label
         results.append(res)

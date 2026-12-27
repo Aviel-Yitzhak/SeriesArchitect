@@ -138,6 +138,10 @@ USE_TAXONOMY_SUBGENRES = True
 QUALITY_BOOST = 1.0
 LOW_BINGE_PENALTY = 0.2
 
+# Share of the quality that is relative to the series' own language
+# (recommender/quality.py). 0 = raw quality only.
+QUALITY_LANGUAGE_WEIGHT = 0.0
+
 # Keyword similarity. "idf": all of a series' keywords, weighted Jaccard where
 # rare keywords (heist, cartel) count more than common ones (police, murder).
 # "top10": the old behavior, which kept 10 arbitrary keywords per series (in
