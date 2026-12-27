@@ -25,6 +25,7 @@ def test_low_binge_categories():
 
 def test_prior_is_small_and_ordered(monkeypatch):
     quality.clear_cache()
+    monkeypatch.setattr(quality, "language_weight", 0.0)
     quality._QUALITY_CACHE.update(
         {1: (1.0, False, 5, "en"), 2: (0.0, False, 0, "en"), 3: (0.0, True, 0, "en")}
     )
