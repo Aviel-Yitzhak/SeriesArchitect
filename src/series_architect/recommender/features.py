@@ -7,6 +7,7 @@ These vectors are used to calculate cosine similarity between series.
 
 import logging
 import math
+import threading
 import time
 from math import log10
 
@@ -44,8 +45,10 @@ _KEYWORDS_CACHE = {}
 _SUBGENRES_CACHE = {}  # tmdb_id -> sub-genre ids, see subgenres.py
 
 _TAGS_CACHE = {}  # tmdb_id -> (main genres, sub-genre slugs) from series_tags
+_TAG_ROWS = {}  # tmdb_id -> [(tag, kind, source)], for display (service.get_tags)
 _KEYWORDS_ALL = {}  # tmdb_id -> all keyword ids
 _KEYWORD_IDF = {}  # keyword id -> inverse document frequency over the catalog
+_KEYWORD_IDF_MAX = [1.0]  # idf of an unseen keyword (the rarest), computed once per load
 _RECS = {}  # tmdb_id -> {rec_id: rank} from series_recs (TMDB "viewers also watched")
 # Series whose own recommendation lists are ignored (the offline eval blocks
 # its seeds, whose lists are the ground truth).
@@ -77,6 +80,7 @@ def clear_cache():
     _KEYWORDS_CACHE = {}
     _SUBGENRES_CACHE = {}
     _TAGS_CACHE = {}
+    _TAG_ROWS.clear()
     _KEYWORDS_ALL.clear()
     _KEYWORD_IDF.clear()
     _RECS.clear()
@@ -89,12 +93,29 @@ def _expire_cache_if_stale():
         clear_cache()
 
 
+_LOAD_LOCK = threading.Lock()
+
+
+def cache_is_warm(min_series: int = 100) -> bool:
+    """True when the caches hold a fresh catalog (see warm-up in service.py)."""
+    fresh = time.monotonic() - _cache_loaded_at <= CACHE_TTL_SECONDS
+    return fresh and len(_SERIES_CACHE) >= min_series
+
+
 def preload_series_data(tmdb_ids):
     """
     Bulk-loads series data, genres, and keywords for many IDs at once,
     filling the caches so individual lookups become instant (no DB round-trip).
     Dramatically reduces network round-trips when the DB is remote.
+
+    Serialized with a lock, so a request waits for a background warm-up that
+    is already loading instead of loading the same data twice.
     """
+    with _LOAD_LOCK:
+        _preload_series_data(tmdb_ids)
+
+
+def _preload_series_data(tmdb_ids):
     _expire_cache_if_stale()
     ids_to_fetch = list(set(tmdb_ids) - set(_SERIES_CACHE.keys()))
     if not ids_to_fetch:
@@ -107,7 +128,7 @@ def preload_series_data(tmdb_ids):
         SELECT tmdb_id, title_en, overview, popularity, poster_path,
                original_language, origin_country, status, adult,
                first_air_date, last_air_date, number_of_seasons,
-               number_of_episodes, content_rating, vote_average, embedding::text
+               number_of_episodes, content_rating, vote_average, embedding::text, title_he
         FROM series WHERE tmdb_id IN ({placeholders})
     """
     rows = fetch_query(query, tuple(ids_to_fetch))
@@ -129,6 +150,7 @@ def preload_series_data(tmdb_ids):
             "content_rating": row[13],
             "vote_average": row[14],
             "embedding": _unit_vector(row[15]),
+            "title_he": row[16],
         }
 
     # 2. Bulk load genres
@@ -188,20 +210,30 @@ def _load_keyword_idf():
     total = fetch_query("SELECT count(*) FROM series")[0][0]
     for kid, df in fetch_query("SELECT keyword_id, count(*) FROM series_keywords GROUP BY keyword_id"):
         _KEYWORD_IDF[kid] = math.log((total + 1) / (df + 1)) + 1
+    _KEYWORD_IDF_MAX[0] = max(_KEYWORD_IDF.values(), default=1.0)
 
 
 def _load_tags(tmdb_ids):
     placeholders = ",".join(["%s"] * len(tmdb_ids))
     try:
         rows = fetch_query(
-            f"SELECT tmdb_id, tag, kind FROM series_tags WHERE tmdb_id IN ({placeholders})", tuple(tmdb_ids)
+            f"SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id IN ({placeholders})",
+            tuple(tmdb_ids),
         )
     except Exception:  # table not created yet: fall back to TMDB genres
         logger.warning("series_tags unavailable; using TMDB genres")
         return
-    for tid, tag, kind in rows:
+    for tid, tag, kind, source in rows:
         genres, subs = _TAGS_CACHE.setdefault(tid, (set(), set()))
         (genres if kind == "genre" else subs).add(tag)
+        _TAG_ROWS.setdefault(tid, []).append((tag, kind, source))
+
+
+def cached_tag_rows(tmdb_id):
+    """(tag, kind, source) rows loaded with the catalog, or None if not loaded."""
+    if tmdb_id not in _SERIES_CACHE:
+        return None
+    return _TAG_ROWS.get(tmdb_id, [])
 
 
 def _load_subgenres(tmdb_ids):
@@ -433,10 +465,11 @@ def calculate_keywords_similarity(tmdb_id_a, tmdb_id_b):
         float: Similarity score between 0 and 1
     """
     if keyword_mode == "idf":
-        default = max(_KEYWORD_IDF.values(), default=1.0)
-        return weighted_jaccard(
-            _all_keywords(tmdb_id_a), _all_keywords(tmdb_id_b), lambda k: _KEYWORD_IDF.get(k, default)
-        )
+        a, b = _all_keywords(tmdb_id_a), _all_keywords(tmdb_id_b)
+        if not a or not b or a.isdisjoint(b):
+            return 0.0
+        default = _KEYWORD_IDF_MAX[0]
+        return weighted_jaccard(a, b, lambda k: _KEYWORD_IDF.get(k, default))
     keywords_a = get_series_keywords(tmdb_id_a, top_n=TOP_KEYWORDS_COUNT)
     keywords_b = get_series_keywords(tmdb_id_b, top_n=TOP_KEYWORDS_COUNT)
 

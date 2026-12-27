@@ -42,6 +42,8 @@ def health():
         return jsonify({"status": "error", "database": "unreachable"}), 503
 
     healthy = catalog_size >= MIN_HEALTHY_CATALOG
+    if healthy:
+        service.warm_up()  # keep the recommendation caches loaded between visitors
     body = {
         "status": "ok" if healthy else "degraded",
         "database": "ok",

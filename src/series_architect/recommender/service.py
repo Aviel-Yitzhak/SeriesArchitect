@@ -6,10 +6,12 @@ The web layer calls ``get_recommendations()`` from here.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import Any
 
 from series_architect import db
+from series_architect.recommender import features, quality, vectorized
 from series_architect.recommender.constants import TOP_N_DEFAULT
 from series_architect.recommender.features import get_series_data, preload_series_data
 from series_architect.recommender.filters import apply_filters
@@ -76,8 +78,7 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
     ids = [row[0] for row in scored_results]
     tags = get_tags(ids)
     genres = get_genre_names(ids, tags)
-    titles_he = get_hebrew_titles(ids)
-    awards = get_major_awards(ids)
+    titles_he, awards = get_titles_and_awards(ids)
 
     recommendations = []
     for row in scored_results:
@@ -112,6 +113,35 @@ def enrich_recommendations(scored_results: list[tuple]) -> list[dict[str, Any]]:
     return recommendations
 
 
+_WARMING = threading.Event()
+
+
+def warm_up() -> bool:
+    """Load the whole catalog into the caches in a background thread, if needed.
+
+    Called from /health, which the keep-alive workflow polls every 10 minutes,
+    so the 6-hour cache refresh happens off a visitor's request. Returns True
+    when a warm-up was started.
+    """
+    if features.cache_is_warm() or _WARMING.is_set():
+        return False
+    _WARMING.set()
+
+    def run():
+        try:
+            ids = apply_filters({})
+            preload_series_data(ids)
+            vectorized.get_matrix(ids)
+            logger.info("Cache warmed: %d series", len(features._SERIES_CACHE))
+        except Exception:
+            logger.exception("Cache warm-up failed")
+        finally:
+            _WARMING.clear()
+
+    threading.Thread(target=run, name="cache-warm-up", daemon=True).start()
+    return True
+
+
 def get_major_awards(tmdb_ids: list[int]) -> dict[int, dict[str, int]]:
     """Prestigious award wins per series, e.g. {"Emmy": 4, "Golden Globe": 1} (etl/quality.py)."""
     try:
@@ -135,13 +165,20 @@ def get_genre_names(tmdb_ids: list[int], tags=None) -> dict[int, list[str]]:
 
 
 def get_tags(tmdb_ids: list[int]) -> dict[int, tuple[list[str], list[str]]]:
-    """Main genres and sub-genre display names per series, from series_tags."""
-    try:
-        rows = db.fetch_all(
-            "SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
-        )
-    except Exception:  # table not created yet
-        return {}
+    """Main genres and sub-genre display names per series, from series_tags.
+
+    Uses the rows loaded with the catalog when all are cached (no query).
+    """
+    cached = {tid: features.cached_tag_rows(tid) for tid in tmdb_ids}
+    if all(v is not None for v in cached.values()):
+        rows = [(tid, tag, kind, source) for tid, items in cached.items() for tag, kind, source in items]
+    else:
+        try:
+            rows = db.fetch_all(
+                "SELECT tmdb_id, tag, kind, source FROM series_tags WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
+            )
+        except Exception:  # table not created yet
+            return {}
     result: dict[int, tuple[list[str], list[str]]] = {}
     # Keyword sub-genres before embedding ones; names in taxonomy order.
     order = {s.slug: i for i, s in enumerate(SUBGENRES)}
@@ -192,6 +229,25 @@ def _tmdb_genre_names(tmdb_ids: list[int]) -> dict[int, list[str]]:
     for tmdb_id, name in rows:
         result.setdefault(tmdb_id, []).append(name)
     return result
+
+
+def get_titles_and_awards(tmdb_ids: list[int]) -> tuple[dict[int, str], dict[int, dict[str, int]]]:
+    """Hebrew titles and prestigious award wins: from the caches, else one query."""
+    awards_cached = {tid: quality.cached_awards(tid) for tid in tmdb_ids}
+    if all(a is not None for a in awards_cached.values()) and all(
+        t in features._SERIES_CACHE for t in tmdb_ids
+    ):
+        titles = {tid: get_series_data(tid).get("title_he") for tid in tmdb_ids}
+        return {t: v for t, v in titles.items() if v}, {t: a for t, a in awards_cached.items() if a}
+    try:
+        rows = db.fetch_all(
+            "SELECT tmdb_id, title_he, major_awards FROM series WHERE tmdb_id = ANY(%s)", (tmdb_ids,)
+        )
+    except Exception:  # major_awards not created yet
+        return get_hebrew_titles(tmdb_ids), {}
+    titles = {tid: title for tid, title, _ in rows if title}
+    awards = {tid: dict(a) for tid, _, a in rows if a}
+    return titles, awards
 
 
 def get_hebrew_titles(tmdb_ids: list[int]) -> dict[int, str]:

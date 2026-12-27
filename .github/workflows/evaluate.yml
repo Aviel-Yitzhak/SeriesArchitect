@@ -34,6 +34,10 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -e .
+      - name: Profile one request
+        run: |
+          python -m series_architect.evaluation.profile_request | tee profile.log
+          sed -n '/=== PROFILE ===/,/=== END PROFILE ===/p' profile.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - name: Run offline evaluation
         run: |
           python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid!pcap!qlang0,blend50~hybrid!pcap' }}" | tee eval.log

@@ -163,3 +163,22 @@ def test_proportional_caps_follow_the_likes():
     assert sum(t <= 10 for t in top) == 5  # 4 by cap + 1 refill at the end
     assert top[:4] == [1, 2, 3, 4] and top[4] == 11
     features.clear_cache()
+
+
+def test_enrichment_uses_caches_without_queries(monkeypatch):
+    from series_architect.recommender import quality, service
+
+    features.clear_cache()
+    features._SERIES_CACHE[7] = {"tmdb_id": 7, "title_en": "Mr. Robot", "title_he": "מר רובוט"}
+    features._TAG_ROWS[7] = [("Drama", "genre", "imdb"), ("psychological-thriller", "subgenre", "keywords")]
+    quality._QUALITY_CACHE[7] = (0.9, False, 2, "en")
+    quality._AWARDS[7] = {"Emmy": 2}
+
+    def no_db(*args, **kwargs):
+        raise AssertionError("query not expected")
+
+    monkeypatch.setattr(service.db, "fetch_all", no_db)
+    titles, awards = service.get_titles_and_awards([7])
+    assert titles == {7: "מר רובוט"} and awards == {7: {"Emmy": 2}}
+    assert service.get_tags([7]) == {7: (["Drama"], ["Psychological Thriller"])}
+    features.clear_cache()

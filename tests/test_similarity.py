@@ -34,6 +34,7 @@ def fake_similarity(monkeypatch):
     def sim(a, b, weights=None):
         return 1.0 if a % 2 == b % 2 else 0.1
 
+    monkeypatch.setattr(similarity, "USE_VECTORIZED", False)  # the fake replaces the scalar path
     monkeypatch.setattr(similarity, "calculate_weighted_similarity", sim)
     monkeypatch.setattr(
         similarity,

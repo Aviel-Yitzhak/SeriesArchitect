@@ -152,3 +152,7 @@ KEYWORD_MODE = "idf"
 # police procedurals. "proportional": each sub-genre gets about its share of
 # the likes (similarity.proportional_caps); a number: a fixed cap; None: off.
 SUBGENRE_CAP = "proportional"
+
+# Score with numpy matrices (recommender/vectorized.py) instead of one Python
+# call per feature per pair. Same numbers, about 10-50x faster.
+USE_VECTORIZED = True
