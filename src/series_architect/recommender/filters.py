@@ -6,6 +6,7 @@ candidate pool before similarity calculation.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from series_architect import db
@@ -30,6 +31,9 @@ def build_filter_query(filters: dict[str, Any]) -> tuple[str, list[Any]]:
     query_parts = ["SELECT DISTINCT s.tmdb_id FROM series s"]
     where: list[str] = []
     params: list[Any] = []
+
+    if has_excluded_column():  # hidden series: award-show broadcasts (etl/quality.py)
+        where.append("NOT s.excluded")
 
     if filters.get("languages"):
         langs = [lang for lang in filters["languages"] if lang != OTHER_LANGUAGE]
@@ -91,6 +95,26 @@ def apply_filters(filters: dict[str, Any]) -> list[int]:
 
 def get_all_series_ids() -> list[int]:
     return [row[0] for row in db.fetch_all("SELECT tmdb_id FROM series LIMIT %s", (MAX_CANDIDATES,))]
+
+
+_EXCLUDED_CHECK = {"value": None, "at": 0.0}
+
+
+def has_excluded_column() -> bool:
+    """Whether series.excluded exists yet (checked every 10 minutes until it does)."""
+    now = time.monotonic()
+    if _EXCLUDED_CHECK["value"] or (_EXCLUDED_CHECK["value"] is False and now - _EXCLUDED_CHECK["at"] < 600):
+        return bool(_EXCLUDED_CHECK["value"])
+    try:
+        rows = db.fetch_all(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'series' AND column_name = 'excluded'"
+        )
+        value = bool(rows)
+    except Exception:
+        value = False
+    _EXCLUDED_CHECK.update(value=value, at=now)
+    return value
 
 
 # Languages with their own filter chip; "other" means every other language.

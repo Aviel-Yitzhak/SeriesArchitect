@@ -22,6 +22,7 @@ import gzip
 import json
 import logging
 import math
+import re
 import time
 from collections import Counter
 
@@ -40,7 +41,23 @@ SCHEMA = [
     "ALTER TABLE series ADD COLUMN IF NOT EXISTS quality_score real",
     "ALTER TABLE series ADD COLUMN IF NOT EXISTS low_binge boolean",
     "ALTER TABLE series ADD COLUMN IF NOT EXISTS major_awards jsonb",
+    "ALTER TABLE series ADD COLUMN IF NOT EXISTS excluded boolean NOT NULL DEFAULT false",
 ]
+
+# Award-ceremony broadcasts (Golden Globe Awards, AVN Awards...) are not
+# series anyone binges. They stay in the database but are hidden from the
+# rating page and the picks (excluded = true). Reversible: set it to false.
+AWARD_SHOW_KEYWORDS = {"award show", "awards show", "award ceremony", "awards ceremony"}
+AWARD_SHOW_TITLE = re.compile(r"\b(awards?|oscars|emmys|grammys|golden globes?)\b", re.IGNORECASE)
+SCRIPTED_GENRES = {
+    18,
+    35,
+    80,
+    10765,
+    10759,
+    9648,
+    16,
+}  # drama, comedy, crime, sci-fi, action, mystery, animation
 
 # Prestigious TV awards shown with a trophy on the picks screen. Matched on the
 # English label of the Wikidata award item (categories included, e.g.
@@ -178,6 +195,12 @@ def quality_score(weighted_rating: float | None, wins: int, nominations: int) ->
     return round(0.5 * rating_part + 0.5 * award_part, 4)
 
 
+def is_award_show(title: str | None, keyword_names: set[str], tmdb_genres: set[int]) -> bool:
+    if keyword_names & AWARD_SHOW_KEYWORDS:
+        return True
+    return bool(title and AWARD_SHOW_TITLE.search(title) and not tmdb_genres & SCRIPTED_GENRES)
+
+
 def is_low_binge(genres: set[str], subgenres: set[str], tmdb_genres: set[int]) -> bool:
     return bool(genres & LOW_BINGE_GENRES or subgenres & LOW_BINGE_SUBGENRES or TMDB_KIDS in tmdb_genres)
 
@@ -206,6 +229,14 @@ def main() -> None:
     for tid, gid in db.fetch_all("SELECT tmdb_id, genre_id FROM series_genres"):
         tmdb_genres.setdefault(tid, set()).add(gid)
 
+    keywords: dict[int, set[str]] = {}
+    for tid, name in db.fetch_all(
+        "SELECT sk.tmdb_id, lower(k.name) FROM series_keywords sk "
+        "JOIN keywords k ON k.keyword_id = sk.keyword_id WHERE lower(k.name) = ANY(%s)",
+        (list(AWARD_SHOW_KEYWORDS),),
+    ):
+        keywords.setdefault(tid, set()).add(name)
+
     rated = [r for r, v in ratings.values() if v >= 1000]
     mean = sum(rated) / len(rated) if rated else 7.5
 
@@ -227,12 +258,12 @@ def main() -> None:
             """
             UPDATE series s SET imdb_rating = v.rating, imdb_votes = v.votes, award_wins = v.wins,
                    award_nominations = v.noms, quality_score = v.q, low_binge = v.low,
-                   major_awards = v.majors
-            FROM (VALUES %s) AS v(tmdb_id, rating, votes, wins, noms, q, low, majors)
+                   major_awards = v.majors, excluded = v.excluded
+            FROM (VALUES %s) AS v(tmdb_id, rating, votes, wins, noms, q, low, majors, excluded)
             WHERE s.tmdb_id = v.tmdb_id
             """,
-            [r[:8] for r in out],
-            template="(%s, %s::real, %s::integer, %s, %s, %s, %s, %s::jsonb)",
+            [r[:9] for r in out],
+            template="(%s, %s::real, %s::integer, %s, %s, %s, %s, %s::jsonb, %s)",
         )
     logger.info("Updated %d series", len(out))
     print("=== QUALITY REPORT ===")
@@ -248,12 +279,12 @@ def report(out, mean) -> str:
         f"With 1+ award win: {sum(r[3] > 0 for r in out)}. With 1+ nomination: {sum(r[4] > 0 for r in out)}. "
         f"Low binge: {sum(r[6] for r in out)}. Mean IMDb rating (1000+ votes): {mean:.2f}\n",
     ]
-    by_lang = Counter(r[9] for r in out)
+    by_lang = Counter(r[10] for r in out)
     lines.append(
         "| Language | Series | Award winners | Low binge | Avg quality |\n| --- | --- | --- | --- | --- |"
     )
     for lang, c in by_lang.most_common():
-        g = [r for r in out if r[9] == lang]
+        g = [r for r in out if r[10] == lang]
         lines.append(
             f"| {lang} | {c} | {sum(r[3] > 0 for r in g)} | {sum(r[6] for r in g)} | "
             f"{sum(r[5] for r in g) / c:.3f} |"
@@ -261,12 +292,14 @@ def report(out, mean) -> str:
     top = sorted(out, key=lambda r: -r[5])[:25]
     lines.append("\n### Top 25 by quality\n\n| Series | IMDb | Votes | Wins | Noms | Quality | Low binge |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- |")
-    lines += [f"| {r[8]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]} |" for r in top]
+    lines += [f"| {r[9]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]} |" for r in top]
     low = [r for r in out if r[6]][:30]
-    lines.append("\n### Low binge (first 30)\n\n" + ", ".join(str(r[8]) for r in low))
+    lines.append("\n### Low binge (first 30)\n\n" + ", ".join(str(r[9]) for r in low))
+    hidden = [r[9] for r in out if r[8]]
+    lines.append(f"\n### Hidden award-show broadcasts ({len(hidden)})\n\n" + ", ".join(map(str, hidden)))
     majors = [r for r in out if r[7]]
     lines.append(f"\n### Prestigious award winners: {len(majors)}\n")
-    lines += [f"- {r[8]}: {r[7]}" for r in sorted(majors, key=lambda r: -sum(json.loads(r[7]).values()))[:40]]
+    lines += [f"- {r[9]}: {r[7]}" for r in sorted(majors, key=lambda r: -sum(json.loads(r[7]).values()))[:40]]
     return "\n".join(lines)
 
 

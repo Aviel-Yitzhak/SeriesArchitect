@@ -52,14 +52,14 @@ src/series_architect/
 │   ├── constants.py     # FEATURE_WEIGHTS, MIN_LIKES=5, MIN_TOTAL_RATINGS=10, thresholds
 │   ├── features.py      # per-series data cache, feature extraction
 │   ├── similarity.py    # weighted similarity, user profile, scoring, match_percentile
-│   ├── quality.py       # ranking prior: (1 + 0.5*quality) * (0.8 if low_binge)
+│   ├── quality.py       # ranking prior: (1 + 1.0*quality) * (0.8 if low_binge)
 │   ├── filters.py       # SQL filters for candidates
 │   └── service.py       # public API: get_recommendations(), enrich_recommendations()
 ├── evaluation/benchmark.py  # compares our picks with TMDB "similar"
 └── web/                 # Flask: routes.py, templates/, static/css/app.css, static/js/
 ```
 
-Scoring: for each candidate, the weighted similarity to every liked series, combined as half the average plus half the average of the 3 closest (`SCORE_AGGREGATION = "blend50"`). Weights (tuned 2026-12-26): co-watch 0.35, keywords 0.20 (IDF-weighted, all keywords), embedding 0.11 (max(0, cosine)), genres 0.08, sub-genres 0.06, year 0.08, country 0.06, popularity 0.03, content rating 0.015, seasons 0.015. The aggregated score is then multiplied by the quality prior (`QUALITY_BOOST` 0.5, `LOW_BINGE_PENALTY` 0.2), and the top 15 are taken with a proportional sub-genre cap (`SUBGENRE_CAP = "proportional"`). The rating page orders by log popularity × quality × 0.5 for low-binge (`RATING_PAGE_ORDER` in routes.py). The landing shows fixed `HERO_SERIES`. The genre signal uses TMDB genres with Sci-Fi & Fantasy split; the site displays and filters by the taxonomy's main genres (`series_tags`), falling back to TMDB names for untagged series.
+Scoring: for each candidate, the weighted similarity to every liked series, combined as half the average plus half the average of the 3 closest (`SCORE_AGGREGATION = "blend50"`). Weights (tuned 2026-12-27, preset `cw25`): co-watch 0.25, keywords 0.25 (IDF-weighted, all keywords), embedding 0.13 (max(0, cosine)), genres 0.10, sub-genres 0.07, year 0.08, country 0.06, popularity 0.03, content rating 0.015, seasons 0.015. The aggregated score is then multiplied by the quality prior (`QUALITY_BOOST` 1.0, `LOW_BINGE_PENALTY` 0.2), and the top 15 are taken with a proportional sub-genre cap (`SUBGENRE_CAP = "proportional"`). The rating page orders by log popularity × quality × 0.5 for low-binge (`RATING_PAGE_ORDER` in routes.py). The landing shows fixed `HERO_SERIES`. The genre signal uses TMDB genres with Sci-Fi & Fantasy split; the site displays and filters by the taxonomy's main genres (`series_tags`), falling back to TMDB names for untagged series.
 
 Routes: `/` landing · `/how-it-works` · `/rate` · `/picks` (`/screen-3` redirects with a 301) · `/health` · `/api/get-series` · `/api/save-ratings` · `/api/get-recommendations` · `/api/series/<id>`.
 
@@ -111,6 +111,8 @@ If you rename an event, update the dashboard too.
 9. **Fifth round (2026-12-26).** Fixed: preload did not select `embedding` (signal was always 0); keywords used 10 arbitrary ids (now IDF over all). Added co-watch (`series_recs`, `calculate_cowatch_similarity`), proportional caps. Eval: seeds' own TMDB lists are blocked (`EVAL_BLOCKED`), but recall is still inflated by co-watch, so read the showcase profiles (`docs/eval/showcase.json`) and `python -m series_architect.evaluation.diagnose`. Flags: `!kwtop10`, `!embzero`, `!embhalf`, `!pcap`, `!cap<N>`; preset `v3` = weights before co-watch. Broad profiles (20 likes) exist but only ~10 get built; raise the attempt count if needed.
 
 10. **Award badges.** `series.major_awards` (jsonb, e.g. {"Emmy": 4, "Golden Globe": 1}) counts Wikidata P166 wins whose award label starts with a prestigious family (`MAJOR_AWARDS` in etl/quality.py; Daytime Emmys and genre awards excluded). The picks screen shows a trophy on the poster and a "Won ..." line in the top pick and the details modal; nothing shows when the column is empty.
+
+11. **Hidden series.** `series.excluded` (set by etl/quality.py `is_award_show`: award-show keywords, or an awards-style title without a scripted genre) hides award-ceremony broadcasts from every candidate query (`filters.build_filter_query`). Reversible; the eval catalog still includes them.
 
 ## How to work here
 
