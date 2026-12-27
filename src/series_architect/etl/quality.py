@@ -263,7 +263,7 @@ def main() -> None:
             WHERE s.tmdb_id = v.tmdb_id
             """,
             [r[:9] for r in out],
-            template="(%s, %s::real, %s::integer, %s, %s, %s, %s, %s::jsonb, %s)",
+            template="(%s, %s::real, %s::integer, %s, %s, %s, %s::boolean, %s::jsonb, %s::boolean)",
         )
     logger.info("Updated %d series", len(out))
     print("=== QUALITY REPORT ===")
