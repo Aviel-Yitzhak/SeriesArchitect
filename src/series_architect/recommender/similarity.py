@@ -19,6 +19,7 @@ from series_architect.recommender.constants import (
     RATING_LIKE,
     SCORE_AGGREGATION,
     SUBGENRE_CAP,
+    USE_VECTORIZED,
 )
 from series_architect.recommender.features import (
     calculate_similarities_batch,
@@ -139,6 +140,17 @@ def get_exclusion_list(disliked_ids, candidate_ids, threshold=None):
 
     if not disliked_ids:
         return set()
+
+    if USE_VECTORIZED:
+        matrix = vectorized.get_matrix(list(candidate_ids) + list(disliked_ids))
+        cols = np.array([matrix.index[c] for c in candidate_ids], dtype=np.int64)
+        exclusion_set = set()
+        for disliked_id in disliked_ids:
+            sims = matrix.similarity_to(disliked_id)[cols]
+            exclusion_set.update(
+                c for c, s in zip(candidate_ids, sims, strict=True) if s >= threshold and c != disliked_id
+            )
+        return exclusion_set
 
     exclusion_set = set()
 
@@ -265,6 +277,9 @@ def calculate_recommendation_scores(user_profile, candidate_ids, weights=None, a
 
     if not liked_ids:
         return []
+
+    if USE_VECTORIZED:
+        return _scores_vectorized(liked_ids, candidate_ids, weights, aggregation)
 
     scores = []
 
