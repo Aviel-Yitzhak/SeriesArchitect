@@ -35,7 +35,8 @@ penalty; recommender/quality.py), e.g. blend50~hybrid+q0b0 for none. Without
 it the production values apply. Extra metrics: award winners, low-binge
 series and mean quality in the top N.
 
-Flags can follow with "!": !pcap (proportional sub-genre caps, as in
+Flags can follow with "!": !qlang<w> (language-relative quality share),
+!pcap (proportional sub-genre caps, as in
 production when SUBGENRE_CAP = "proportional"), !kwtop10 (old keyword similarity on 10 arbitrary
 keywords instead of IDF over all keywords), !embzero (embeddings off, which
 is how production ran until 2026-12-26 because preloaded series had none),
@@ -67,6 +68,7 @@ import requests
 from series_architect.db import fetch_all
 from series_architect.etl.tmdb import tmdb_headers
 from series_architect.recommender import features, quality
+from series_architect.recommender.constants import QUALITY_LANGUAGE_WEIGHT
 from series_architect.recommender.features import (
     calculate_weighted_similarity,
     get_series_data,
@@ -605,6 +607,10 @@ def main():
         variant, *flags = variant.split("!")  # e.g. blend50~hybrid!kwtop10!cap3
         kw_mode = "top10" if "kwtop10" in flags else "idf"
         emb_mode = "zero" if "embzero" in flags else "half" if "embhalf" in flags else "cos"
+        # !qlang<w>: language-relative quality share, e.g. !qlang0.5
+        quality.language_weight = next(
+            (float(f[5:]) for f in flags if f.startswith("qlang")), QUALITY_LANGUAGE_WEIGHT
+        )
         cap = next((int(f[3:]) for f in flags if f.startswith("cap")), None)
         proportional = "pcap" in flags
         variant, _, prior_spec = variant.partition("+")  # e.g. blend50~hybrid+q0.1b0.15

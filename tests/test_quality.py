@@ -25,7 +25,10 @@ def test_low_binge_categories():
 
 def test_prior_is_small_and_ordered(monkeypatch):
     quality.clear_cache()
-    quality._QUALITY_CACHE.update({1: (1.0, False, 5), 2: (0.0, False, 0), 3: (0.0, True, 0)})
+    monkeypatch.setattr(quality, "language_weight", 0.0)
+    quality._QUALITY_CACHE.update(
+        {1: (1.0, False, 5, "en"), 2: (0.0, False, 0, "en"), 3: (0.0, True, 0, "en")}
+    )
     assert quality.prior(1, 0.1, 0.15) == pytest.approx(1.1)
     assert quality.prior(2, 0.1, 0.15) == pytest.approx(1.0)
     assert quality.prior(3, 0.1, 0.15) == pytest.approx(0.85)
@@ -52,3 +55,20 @@ def test_award_shows_are_detected_but_scripted_series_are_not():
     assert is_award_show("Some Gala", {"award show"}, set())
     assert not is_award_show("The Awards Season", set(), {18})  # a drama with the word in its title
     assert not is_award_show("Breaking Bad", set(), {18, 80})
+
+
+def test_language_relative_quality_lifts_the_best_of_a_small_language():
+    quality.clear_cache()
+    quality._QUALITY_CACHE.update(
+        {
+            1: (0.9, False, 3, "en"),
+            2: (0.5, False, 0, "en"),
+            3: (0.3, False, 0, "he"),
+            4: (0.1, False, 0, "he"),
+        }
+    )
+    assert quality.effective_quality(3, 0) == pytest.approx(0.3)
+    assert quality.effective_quality(3, 0.5) == pytest.approx(0.65)  # best Hebrew show: percentile 1.0
+    assert quality.effective_quality(1, 0.5) == pytest.approx(0.95)
+    assert quality.effective_quality(4, 0.5) == pytest.approx(0.05)
+    quality.clear_cache()

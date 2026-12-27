@@ -36,7 +36,7 @@ jobs:
       - run: pip install -e .
       - name: Run offline evaluation
         run: |
-          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50@v3~hybrid!kwtop10!embzero+q0.15b0.15,blend50~hybrid!pcap' }}" | tee eval.log
+          python -m series_architect.evaluation.offline --variants "${{ inputs.variants || 'blend50~hybrid!pcap!qlang0,blend50~hybrid!pcap' }}" | tee eval.log
           sed -n '/=== EVAL RESULTS ===/,/=== END EVAL RESULTS ===/p' eval.log | sed '1d;$d' >> "$GITHUB_STEP_SUMMARY"
       - name: Diagnose the showcase profile
         run: |
