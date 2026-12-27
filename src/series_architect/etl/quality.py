@@ -195,6 +195,27 @@ def quality_score(weighted_rating: float | None, wins: int, nominations: int) ->
     return round(0.5 * rating_part + 0.5 * award_part, 4)
 
 
+ROW_FIELDS = ("tmdb_id", "rating", "votes", "wins", "noms", "q", "low", "majors", "excluded", "title", "lang")
+DB_FIELDS = 9  # the first nine go to the UPDATE, title and lang are for the report
+
+
+def build_row(tid, rating, votes, wins, noms, q, low, majors, excluded, title, lang) -> tuple:
+    """One series, in ROW_FIELDS order."""
+    return (
+        tid,
+        rating,
+        votes,
+        wins,
+        noms,
+        q,
+        low,
+        json.dumps(majors) if majors else None,
+        excluded,
+        title,
+        lang,
+    )
+
+
 def is_award_show(title: str | None, keyword_names: set[str], tmdb_genres: set[int]) -> bool:
     if keyword_names & AWARD_SHOW_KEYWORDS:
         return True
@@ -248,9 +269,8 @@ def main() -> None:
         g, s = tags.get(tid, (set(), set()))
         low = is_low_binge(g, s, tmdb_genres.get(tid, set()))
         majors = major.get(imdb)
-        out.append(
-            (tid, rating, votes, wins, noms, q, low, json.dumps(majors) if majors else None, title, lang)
-        )
+        excluded = is_award_show(title, keywords.get(tid, set()), tmdb_genres.get(tid, set()))
+        out.append(build_row(tid, rating, votes, wins, noms, q, low, majors, excluded, title, lang))
 
     with db.connection() as conn, conn.cursor() as cur:
         execute_values(
@@ -262,7 +282,7 @@ def main() -> None:
             FROM (VALUES %s) AS v(tmdb_id, rating, votes, wins, noms, q, low, majors, excluded)
             WHERE s.tmdb_id = v.tmdb_id
             """,
-            [r[:9] for r in out],
+            [r[:DB_FIELDS] for r in out],
             template="(%s, %s::real, %s::integer, %s, %s, %s, %s::boolean, %s::jsonb, %s::boolean)",
         )
     logger.info("Updated %d series", len(out))
