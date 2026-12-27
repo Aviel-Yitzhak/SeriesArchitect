@@ -13,6 +13,11 @@ on:
         type: boolean
         default: false
 
+# bash -eo pipefail, so a failing command piped into tee fails the step
+defaults:
+  run:
+    shell: bash
+
 jobs:
   enrich:
     runs-on: ubuntu-latest
