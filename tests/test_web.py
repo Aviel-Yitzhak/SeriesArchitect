@@ -168,3 +168,9 @@ def test_landing_shows_the_hero_series_in_order(client, monkeypatch):
     html = client.get("/").data.decode()
     assert html.index("/got.jpg") < html.index("/wire.jpg")
     assert html.count('class="poster"') == 6
+
+
+def test_privacy_page(client):
+    response = client.get("/privacy")
+    assert response.status_code == 200
+    assert b"PostHog" in response.data and b"session cookie" in response.data

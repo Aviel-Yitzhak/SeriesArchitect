@@ -151,6 +151,16 @@ The fix adds a **co-watch signal** from TMDB's recommendations (`etl/cowatch.py`
 
 The shipped mix keeps the old share of award winners and quality, with 1.7 times the recall. Award-ceremony broadcasts (Golden Globe Awards, AVN Awards) are now hidden from the rating page and the picks (`series.excluded`, reversible).
 
+**Hebrew series (2026-12-27).** The main test set is seeded by the 200 most popular series, almost all English, so Hebrew series were barely tested. 78 profiles seeded by the most popular Hebrew series show the gap:
+
+| Profiles (top 15) | Recall | Hit | Hebrew share of picks |
+| --- | --- | --- | --- |
+| All seeds | 34.9% | 93.8% | |
+| Hebrew seeds, old algorithm | 11.6% | 47.4% | 3.7% |
+| Hebrew seeds, current | 21.9% | 66.7% | 6.2% |
+
+The current algorithm is better for Hebrew seeds too, but clearly weaker than for English ones. On a hand-made profile of Israeli hits (Fauda, Shtisel, Tehran...), the old algorithm returned mostly Israeli shows, while the current one leads with Mr. Robot, Homeland and Bridgerton. The likely cause is that Israeli shows have few IMDb votes and almost no awards on Wikidata, so the quality boost favours English shows.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -262,6 +272,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | Privacy page (`/privacy`, linked from the landing footer); How it works copy updated. Offline eval: Hebrew-seeded profiles and an Israeli showcase. |
 | 2026-12-27 | Algorithm: co-watch 35% → 25%, quality boost up to +100%; award winners in the top 15 back from 29% to 54%. Award-ceremony broadcasts hidden. |
 | 2026-12-26 | Picks: a trophy on the poster of every series that won a prestigious TV award (Primetime Emmy, Golden Globe, BAFTA TV, International Emmy, Peabody, Israeli TV Academy), and "Won 4 Emmys · 1 Golden Globe" in its description. Data from Wikidata. |
 | 2026-12-26 | Catalog: IMDb's 1,000 most-voted series and the best-known Hebrew series added (was 30% of IMDb's top 1,000); "Other" language filter. |

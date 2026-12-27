@@ -134,6 +134,30 @@ def build_groups(catalog: list[int]) -> dict[int, list[int]]:
     return groups
 
 
+HEBREW_SEED_POOL = 120
+HEBREW_MIN_GROUP = 6  # Hebrew series have short recommendation lists
+
+
+def build_hebrew_profiles(catalog: list[int]) -> list[dict]:
+    """Single-taste profiles seeded by the most popular Hebrew series.
+
+    The main test set is built from the 200 most popular series, which are
+    almost all English, so Hebrew series were barely tested.
+    """
+    in_catalog = set(catalog)
+    hebrew = [c for c in catalog if (get_series_data(c) or {}).get("original_language") == "he"]
+    profiles = []
+    for seed in hebrew[:HEBREW_SEED_POOL]:
+        recs = [x for x in tmdb_recommendations(seed) if x in in_catalog and x != seed]
+        group = [seed, *recs]
+        if len(group) < HEBREW_MIN_GROUP:
+            continue
+        likes = group[: max(3, len(group) // 2)]
+        targets = [x for x in group if x not in likes]
+        profiles.append({"kind": "hebrew", "seeds": [seed], "likes": likes, "targets": [targets]})
+    return profiles
+
+
 def primary_genre(tmdb_id: int) -> str | None:
     # Raw TMDB genres, so the test set is the same for every genre model.
     saved = features.subgenres_enabled, features.taxonomy_enabled
@@ -419,7 +443,8 @@ def evaluate(
     recalls, hits, ndcgs, spreads, list_sims, balanced = [], [], [], [], [], []
     awarded, low_binge, qualities = [], [], []
     seen = set()
-    by_kind = {"single": [], "mixed": [], "broad": []}
+    by_kind = {"single": [], "mixed": [], "broad": [], "hebrew": []}
+    hebrew_share = []
     broad_balance, lead_share = [], []
     order = {s.slug: i for i, s in enumerate(SUBGENRE_BY_SLUG.values())}
     for p in profiles:
@@ -446,6 +471,10 @@ def evaluate(
         by_kind[p["kind"]].append(recall)
         if p["kind"] == "mixed":
             balanced.append(1.0 if all(any(c in set(g) for c in top) for g in p["targets"]) else 0.0)
+        if p["kind"] == "hebrew":
+            hebrew_share.append(
+                sum((get_series_data(c) or {}).get("original_language") == "he" for c in top) / TOP_N
+            )
         if p["kind"] == "broad":
             broad_balance.append(sum(any(c in set(g) for c in top) for g in p["targets"]) / len(p["targets"]))
 
@@ -459,6 +488,7 @@ def evaluate(
         f"recall@{TOP_N} single": avg(by_kind["single"]),
         f"recall@{TOP_N} mixed": avg(by_kind["mixed"]),
         f"recall@{TOP_N} broad (20 likes)": avg(by_kind["broad"]),
+        "Hebrew share of picks": avg(hebrew_share),
         "broad: tastes represented": avg(broad_balance),
         "largest same-sub-genre share": avg(lead_share),
         f"hit@{TOP_N}": avg(hits),
@@ -550,6 +580,8 @@ def main():
     preload_series_data(catalog)
     groups = build_groups(catalog)
     profiles = build_profiles(groups)
+    hebrew_profiles = build_hebrew_profiles(catalog)
+    logger.info("Hebrew profiles: %d", len(hebrew_profiles))
     logger.info(
         "Profiles: %d single, %d mixed, %d broad (from %d seed groups)",
         sum(p["kind"] == "single" for p in profiles),
@@ -558,7 +590,7 @@ def main():
         len(groups),
     )
 
-    EVAL_BLOCKED.update(seed for p in profiles for seed in p["seeds"])
+    EVAL_BLOCKED.update(seed for p in profiles + hebrew_profiles for seed in p["seeds"])
     logger.info("Co-watch lists blocked for %d seeds", len(EVAL_BLOCKED))
     sub_profiles = build_subgenre_profiles(catalog)
     logger.info("Sub-genre profiles: %d", len(sub_profiles))
@@ -589,6 +621,11 @@ def main():
             )
         started = time.time()
         res = evaluate(profiles, catalog, sims[key], method, prior, cap, proportional)
+        if hebrew_profiles:
+            heb = evaluate(hebrew_profiles, catalog, sims[key], method, prior, cap, proportional)
+            res[f"Hebrew seeds ({len(hebrew_profiles)}): recall@{TOP_N}"] = heb[f"recall@{TOP_N}"]
+            res[f"Hebrew seeds: hit@{TOP_N}"] = heb[f"hit@{TOP_N}"]
+            res["Hebrew seeds: Hebrew share of picks"] = heb["Hebrew share of picks"]
         res.update(subgenre_purity(sub_profiles, catalog, sims[key], method, prior, cap, proportional))
         res["variant"] = label
         results.append(res)
