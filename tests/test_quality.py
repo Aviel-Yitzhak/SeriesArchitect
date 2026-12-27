@@ -42,3 +42,13 @@ def test_award_family_matches_categories_and_skips_minor_awards():
     assert award_family("British Academy Television Award for Best Drama Series") == "BAFTA"
     assert award_family("Daytime Emmy Award for Outstanding Drama Series") is None
     assert award_family("Saturn Award for Best Network Television Series") is None
+
+
+def test_award_shows_are_detected_but_scripted_series_are_not():
+    from series_architect.etl.quality import is_award_show
+
+    assert is_award_show("Golden Globe Awards", set(), set())
+    assert is_award_show("AVN Awards", set(), {10764})
+    assert is_award_show("Some Gala", {"award show"}, set())
+    assert not is_award_show("The Awards Season", set(), {18})  # a drama with the word in its title
+    assert not is_award_show("Breaking Bad", set(), {18, 80})

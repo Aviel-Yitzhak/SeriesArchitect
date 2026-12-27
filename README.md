@@ -31,11 +31,11 @@ Under the hood, every series in the catalog (currently 794) is compared with eac
 
 | Signal | Weight | Why it's there |
 | --- | --- | --- |
-| Co-watching | 35% | TMDB's "viewers also watched": tells a prestige drama from a procedural with a similar premise |
-| Keywords | 20% | Specific themes (heist, small town, anti-hero); rare keywords count more than common ones |
-| Semantic similarity of the plot and themes | 11% | Catches tone and premise that genre tags miss |
-| Genres | 8% | The baseline signal (TMDB, with Sci-Fi and Fantasy split) |
-| Sub-genres | 6% | 46 IMDb-style sub-genres such as Space Sci-Fi, Legal Drama or Telenovela (see below) |
+| Co-watching | 25% | TMDB's "viewers also watched": tells a prestige drama from a procedural with a similar premise |
+| Keywords | 25% | Specific themes (heist, small town, anti-hero); rare keywords count more than common ones |
+| Semantic similarity of the plot and themes | 13% | Catches tone and premise that genre tags miss |
+| Genres | 10% | The baseline signal (TMDB, with Sci-Fi and Fantasy split) |
+| Sub-genres | 7% | 46 IMDb-style sub-genres such as Space Sci-Fi, Legal Drama or Telenovela (see below) |
 | Release year | 8% | Production style changes over the decades |
 | Country of origin | 6% | Language and storytelling traditions |
 | Popularity | 3% | Keeps niche fans away from blockbusters, and the other way round |
@@ -44,7 +44,7 @@ Under the hood, every series in the catalog (currently 794) is compared with eac
 
 Two small adjustments are then applied to the score (`recommender/quality.py`):
 
-- **Quality boost, up to +50%.** It is based on a vote-weighted IMDb rating and on awards from Wikidata (Emmys, Golden Globes, BAFTAs, the Israeli TV Academy and others): wins count fully, nominations count a quarter.
+- **Quality boost, up to +100%.** It is based on a vote-weighted IMDb rating and on awards from Wikidata (Emmys, Golden Globes, BAFTAs, the Israeli TV Academy and others): wins count fully, nominations count a quarter.
 - **Low-binge penalty, -20%.** It applies to talk shows, news, kids' shows, reality and game shows. They stay in the catalog, just lower down.
 
 - **Variety cap.** No sub-genre takes more of the 15 picks than its share of your likes, plus one. With 3 police shows among 19 likes, at most 4 police procedurals come back; with 9 fantasy likes, fantasy is not limited.
@@ -140,6 +140,16 @@ The fix adds a **co-watch signal** from TMDB's recommendations (`etl/cowatch.py`
 | **+ co-watch 35%, quality +50%, variety cap (shipped)** | 51.8% | 26.9% | 75% | 96.8% | 0.443 | 40.4% | 0.45 |
 
 **The recall gain is overstated.** The ground truth also comes from TMDB's recommendations. To keep it from leaking, the co-watch signal may not read the test seeds' own lists, but the likes' lists are still correlated with them. The fair reading: co-watch is a strong, real signal, and the size of the jump is an upper bound. The human check is the showcase profiles in `docs/eval/showcase.json`, printed title by title in every eval run. On the owner's 19 likes, police procedurals fell from 9 of 15 picks to 1, and Ozark, House of Cards, Narcos, The Witcher and A Knight of the Seven Kingdoms came in. The catalog expansion of the same day (IMDb's 1,000 most-voted series) should improve this further.
+
+**Retuning on the full catalog (2026-12-27).** With the catalog at 1,560 series, the co-watch signal at 35% let lesser shows from TMDB's lists crowd out acclaimed ones. Only 29% of the top 15 were award winners, against 55% for the old algorithm on the same catalog.
+
+| Variant (top 15, 206 profiles) | Recall | Hit | Award winners | Mean quality |
+| --- | --- | --- | --- | --- |
+| Old algorithm (bugs, no co-watch) | 21.0% | 80.1% | 55.1% | 0.54 |
+| Co-watch 35%, quality boost up to +50% | 45.1% | 97.6% | 29.3% | 0.39 |
+| **Co-watch 25%, quality boost up to +100% (shipped)** | 35.7% | 95.6% | 54.0% | 0.55 |
+
+The shipped mix keeps the old share of award winners and quality, with 1.7 times the recall. Award-ceremony broadcasts (Golden Globe Awards, AVN Awards) are now hidden from the rating page and the picks (`series.excluded`, reversible).
 
 ## Product decisions
 
@@ -252,6 +262,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | Algorithm: co-watch 35% → 25%, quality boost up to +100%; award winners in the top 15 back from 29% to 54%. Award-ceremony broadcasts hidden. |
 | 2026-12-26 | Picks: a trophy on the poster of every series that won a prestigious TV award (Primetime Emmy, Golden Globe, BAFTA TV, International Emmy, Peabody, Israeli TV Academy), and "Won 4 Emmys · 1 Golden Globe" in its description. Data from Wikidata. |
 | 2026-12-26 | Catalog: IMDb's 1,000 most-voted series and the best-known Hebrew series added (was 30% of IMDb's top 1,000); "Other" language filter. |
 | 2026-12-26 | Algorithm: fixed embedding (never loaded) and keyword (10 arbitrary keywords) bugs; added co-watch signal (TMDB recommendations, 35%), proportional variety cap, quality boost up to +50%. |

@@ -13,14 +13,16 @@ reference data. Tune the algorithm here without touching code.
 # country .08, popularity .06, content rating .03, seasons .03
 # Second round (same day): sub-genres take .10 (from genres .05, keywords
 # .05); preset "v2" in the eval holds the weights before that.
-# Fifth round (2026-12-26): co-watch at .35 (preset cw35), after fixing the
-# embedding (it was always 0) and keyword (10 arbitrary keywords) bugs.
+# Fifth round (2026-12-26): co-watch, after fixing the embedding (it was
+# always 0) and keyword (10 arbitrary keywords) bugs. On the full 1,560-series
+# catalog .35 (preset cw35) let award winners fall to 29% of the top 15, so
+# it ships at .25 (preset cw25) with QUALITY_BOOST 1.0.
 FEATURE_WEIGHTS = {
-    "cowatch": 0.35,  # TMDB "viewers also watched" (etl/cowatch.py)
-    "keywords": 0.20,  # Keywords/themes overlap (IDF-weighted Jaccard, all keywords)
-    "embedding": 0.11,  # Semantic similarity of the overview text
-    "genres": 0.08,  # Genre overlap (Jaccard similarity)
-    "subgenres": 0.06,  # Sub-genre overlap (taxonomy, Jaccard)
+    "cowatch": 0.25,  # TMDB "viewers also watched" (etl/cowatch.py)
+    "keywords": 0.25,  # Keywords/themes overlap (IDF-weighted Jaccard, all keywords)
+    "embedding": 0.13,  # Semantic similarity of the overview text
+    "genres": 0.10,  # Genre overlap (Jaccard similarity)
+    "subgenres": 0.07,  # Sub-genre overlap (taxonomy, Jaccard)
     "year_proximity": 0.08,  # Release year proximity
     "origin_country": 0.06,  # Same production country
     "popularity": 0.03,  # Similar popularity level
@@ -130,9 +132,10 @@ USE_TAXONOMY_SUBGENRES = True
 # Ranking prior applied after similarity (recommender/quality.py):
 #   score * (1 + QUALITY_BOOST * quality_score) * (1 - LOW_BINGE_PENALTY if low_binge)
 # quality_score in [0, 1] blends a vote-weighted IMDb rating and awards
-# (etl/quality.py). Raised from .15 to .5 with the co-watch signal, which on
-# its own pulled award winners in the top 15 down from 39% to 31%.
-QUALITY_BOOST = 0.5
+# (etl/quality.py). Raised from .15 to 1.0 with the co-watch signal, which on
+# its own pulled award winners in the top 15 down (55% -> 29% on the full
+# catalog). At 1.0 a top-quality show can at most double its score.
+QUALITY_BOOST = 1.0
 LOW_BINGE_PENALTY = 0.2
 
 # Keyword similarity. "idf": all of a series' keywords, weighted Jaccard where
