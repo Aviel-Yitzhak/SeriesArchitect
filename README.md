@@ -170,6 +170,19 @@ The current algorithm is better for Hebrew seeds too, but clearly weaker than fo
 
 On the Israeli showcase, Israeli shows now lead (Unchained, When Heroes Fly, Shababnikim). Recall for Hebrew seeds dips slightly because TMDB's lists for Israeli shows point mostly to English ones. Picks that match where the viewer is from were judged worth that. Interviews with Israeli users should test this.
 
+**Speed (2026-12-27).** After the catalog doubled, the picks for a 19-like profile took 15.6 seconds on the live site, with nothing on screen but a spinner. Profiling one request (`evaluation/profile_request.py`, on a GitHub runner) found where the time went:
+
+| Step | Before | After |
+| --- | --- | --- |
+| Scoring 29,000 pairs | 3.2 s | 0.02 s |
+| Database round-trips per request | 5 | 1 |
+| Whole request, warm cache | 4.8 s | 0.3 s |
+
+- **2.0 s was one line.** The keyword signal recomputed the largest IDF over every keyword on each of the 29,000 pair calls. It is now computed once per load.
+- **Scoring is vectorized.** `recommender/vectorized.py` scores one liked show against the whole catalog in a few numpy operations: Jaccard through binary matrices, IDF overlap through an inverted index, a dense co-watch matrix, and one matrix-vector product for the embeddings. A test checks it pair by pair against the original feature functions, for every keyword and embedding mode, so the picks are identical.
+- **Enrichment reads from memory.** Tags, Hebrew titles and awards now come from the caches instead of extra queries.
+- **The cache warms itself.** `/health`, which the keep-alive workflow calls every 10 minutes, reloads the catalog and builds the matrix in the background, so no visitor pays for the 6-hour cache refresh.
+
 ## Product decisions
 
 | Decision | Why | Trade-off |
@@ -281,6 +294,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | Speed: picks for a 19-like profile went from 15.6 s on the live site to well under a second of compute. Vectorized scoring (numpy), a cached IDF maximum, enrichment from memory, and a background cache warm-up. |
 | 2026-12-27 | Quality boost relative to language (half raw score, half percentile within the series' language): Hebrew share of picks for Hebrew-seeded profiles 6% → 11%. |
 | 2026-12-27 | Privacy page (`/privacy`, linked from the landing footer); How it works copy updated. Offline eval: Hebrew-seeded profiles and an Israeli showcase. |
 | 2026-12-27 | Algorithm: co-watch 35% → 25%, quality boost up to +100%; award winners in the top 15 back from 29% to 54%. Award-ceremony broadcasts hidden. |

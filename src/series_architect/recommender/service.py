@@ -11,7 +11,7 @@ import time
 from typing import Any
 
 from series_architect import db
-from series_architect.recommender import features, quality
+from series_architect.recommender import features, quality, vectorized
 from series_architect.recommender.constants import TOP_N_DEFAULT
 from series_architect.recommender.features import get_series_data, preload_series_data
 from series_architect.recommender.filters import apply_filters
@@ -129,7 +129,9 @@ def warm_up() -> bool:
 
     def run():
         try:
-            preload_series_data(apply_filters({}))
+            ids = apply_filters({})
+            preload_series_data(ids)
+            vectorized.get_matrix(ids)
             logger.info("Cache warmed: %d series", len(features._SERIES_CACHE))
         except Exception:
             logger.exception("Cache warm-up failed")

@@ -33,10 +33,9 @@ RATING_ORDER = {"TV-Y": 0, "TV-Y7": 1, "TV-G": 2, "TV-PG": 3, "TV-14": 4, "TV-MA
 _MATRIX: dict = {"key": None, "value": None}
 
 
-def _state_key(ids: tuple[int, ...]):
-    """Everything the numbers depend on; a change forces a rebuild."""
+def _state_key():
+    """Everything the numbers depend on besides the ids; a change forces a rebuild."""
     return (
-        ids,
         features._cache_loaded_at,
         features.taxonomy_enabled,
         features.subgenres_enabled,
@@ -194,13 +193,17 @@ class CatalogMatrix:
 
 
 def get_matrix(ids) -> CatalogMatrix:
-    ids = tuple(sorted(set(ids)))
-    key = _state_key(ids)
-    if _MATRIX["key"] != key:
-        _MATRIX["value"] = CatalogMatrix(list(ids))
-        _MATRIX["key"] = key
-        logger.info("Similarity matrix built for %d series", len(ids))
-    return _MATRIX["value"]
+    """The matrix for at least `ids`. A matrix built for the whole catalog (by
+    the warm-up) serves every filtered request; it is rebuilt only when the
+    caches changed or an id is missing."""
+    key = _state_key()
+    current = _MATRIX["value"]
+    if _MATRIX["key"] != key or current is None or any(t not in current.index for t in ids):
+        wanted = set(ids) | (set(current.ids) if current is not None and _MATRIX["key"] == key else set())
+        current = CatalogMatrix(sorted(wanted))
+        _MATRIX.update(key=key, value=current)
+        logger.info("Similarity matrix built for %d series", len(wanted))
+    return current
 
 
 def aggregate_rows(sims: np.ndarray, method: str) -> np.ndarray:

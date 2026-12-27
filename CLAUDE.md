@@ -52,6 +52,7 @@ src/series_architect/
 │   ├── constants.py     # FEATURE_WEIGHTS, MIN_LIKES=5, MIN_TOTAL_RATINGS=10, thresholds
 │   ├── features.py      # per-series data cache, feature extraction
 │   ├── similarity.py    # weighted similarity, user profile, scoring, match_percentile
+│   ├── vectorized.py    # numpy scoring, identical to features.py (USE_VECTORIZED); tests/test_vectorized.py
 │   ├── quality.py       # ranking prior: (1 + 1.0*quality) * (0.8 if low_binge)
 │   ├── filters.py       # SQL filters for candidates
 │   └── service.py       # public API: get_recommendations(), enrich_recommendations()
@@ -113,6 +114,8 @@ If you rename an event, update the dashboard too.
 10. **Award badges.** `series.major_awards` (jsonb, e.g. {"Emmy": 4, "Golden Globe": 1}) counts Wikidata P166 wins whose award label starts with a prestigious family (`MAJOR_AWARDS` in etl/quality.py; Daytime Emmys and genre awards excluded). The picks screen shows a trophy on the poster and a "Won ..." line in the top pick and the details modal; nothing shows when the column is empty.
 
 11. **Hidden series.** `series.excluded` (set by etl/quality.py `is_award_show`: award-show keywords, or an awards-style title without a scripted genre) hides award-ceremony broadcasts from every candidate query (`filters.build_filter_query`). Reversible; the eval catalog still includes them.
+
+12. **Performance.** Production scores through `vectorized.CatalogMatrix` (built once per cache load, for the whole catalog, by `service.warm_up()` from `/health`). Any new feature must be added to both `features.calculate_weighted_similarity` and `CatalogMatrix.similarity_to`; `test_vectorized.py` fails if they differ. The offline eval still uses the scalar path. Profile with `evaluation/profile_request.py` (runs in `evaluate.yml`).
 
 ## How to work here
 
