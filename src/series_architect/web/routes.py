@@ -85,6 +85,11 @@ def how_it_works():
     return render_template("how.html")
 
 
+@bp.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
 @bp.route("/rate")
 def index():
     return render_template("index.html", genres=service.available_genres() or list(GENRE_CATEGORIES.keys()))

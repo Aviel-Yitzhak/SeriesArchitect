@@ -342,3 +342,13 @@ a:hover { color: var(--accent-hover); }
 }
 .top-pick-poster .award-badge { width: 38px; height: 38px; font-size: 20px; top: 12px; right: 12px; }
 .award-line { margin: 4px 0 8px; font-size: 0.9rem; font-weight: 600; color: var(--accent, #f5b82e); }
+
+/* Privacy page */
+.privacy { max-width: 720px; }
+.privacy h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+.privacy p, .privacy li { color: var(--muted); line-height: 1.6; }
+.privacy ul { padding-left: 20px; display: grid; gap: 8px; }
+.privacy a { color: var(--accent); }
+.privacy-lede { font-size: 1.05rem; }
+.privacy-updated { margin-top: 24px; font-size: 0.85rem; }
+

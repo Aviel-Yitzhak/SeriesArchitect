@@ -262,6 +262,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | Privacy page (`/privacy`, linked from the landing footer); How it works copy updated. Offline eval: Hebrew-seeded profiles and an Israeli showcase. |
 | 2026-12-27 | Algorithm: co-watch 35% → 25%, quality boost up to +100%; award winners in the top 15 back from 29% to 54%. Award-ceremony broadcasts hidden. |
 | 2026-12-26 | Picks: a trophy on the poster of every series that won a prestigious TV award (Primetime Emmy, Golden Globe, BAFTA TV, International Emmy, Peabody, Israeli TV Academy), and "Won 4 Emmys · 1 Golden Globe" in its description. Data from Wikidata. |
 | 2026-12-26 | Catalog: IMDb's 1,000 most-voted series and the best-known Hebrew series added (was 30% of IMDb's top 1,000); "Other" language filter. |

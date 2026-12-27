@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    {% include "_head.html" %}
+    <title>Privacy – Series Architect</title>
+</head>
+<body class="screen">
+    <header class="site-header site-header--plain">
+        <div class="wrap">
+            {% include "_brand.html" %}
+        </div>
+    </header>
+
+    <main class="screen-main">
+        <div class="wrap privacy">
+            <h1 class="section-title">Privacy</h1>
+            <p class="privacy-lede">Series Architect is a student portfolio project. It has no accounts and asks for no personal details.</p>
+
+            <h2>What we keep</h2>
+            <ul>
+                <li><strong>Your ratings</strong> (the shows you liked or disliked) are kept in a session cookie in your browser, only so we can compute your picks. They are not stored in our database and disappear when the session ends.</li>
+                <li><strong>Usage events</strong>, such as "opened the rating page", "rated a show" or "opened a pick", are sent to <a href="https://posthog.com/">PostHog</a> (servers in the EU) together with a random identifier that PostHog stores in your browser. PostHog may also derive an approximate country from your IP address. We use the events to see where people get stuck and whether the picks are useful. We do not collect names or emails, we do not record sessions, and nothing is sent if your browser sends "Do Not Track".</li>
+            </ul>
+
+            <h2>What we don't do</h2>
+            <ul>
+                <li>No advertising, no selling or sharing of data, no third-party trackers besides PostHog.</li>
+            </ul>
+
+            <h2>Data sources</h2>
+            <p>Series data and posters come from <a href="https://www.themoviedb.org/">TMDB</a>; genres and ratings from <a href="https://www.imdb.com/">IMDb</a> (non-commercial datasets); awards from <a href="https://www.wikidata.org/">Wikidata</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+
+            <h2>Questions or deletion</h2>
+            <p>Clear your browser's cookies for this site to remove your ratings. To ask about the usage events, open an issue on the project's <a href="https://github.com/Aviel-Yitzhak/SeriesArchitect">GitHub page</a>.</p>
+
+            <p class="privacy-updated">Last updated: 27 December 2026</p>
+
+            <div class="how-actions">
+                <a href="{{ url_for('main.landing') }}" class="btn btn-ghost btn-lg">Back</a>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
