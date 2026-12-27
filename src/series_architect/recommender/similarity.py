@@ -8,7 +8,9 @@ Handles like/dislike logic and exclusion filtering.
 import logging
 import math
 
-from series_architect.recommender import quality
+import numpy as np
+
+from series_architect.recommender import quality, vectorized
 from series_architect.recommender.constants import (
     DISLIKE_EXCLUSION_THRESHOLD,
     MIN_LIKES,
@@ -283,6 +285,21 @@ def calculate_recommendation_scores(user_profile, candidate_ids, weights=None, a
     # Sort by score descending
     scores.sort(key=lambda x: x[1], reverse=True)
 
+    return scores
+
+
+def _scores_vectorized(liked_ids, candidate_ids, weights, aggregation):
+    """Same scores as the loop in calculate_recommendation_scores, with numpy."""
+    liked_set = set(liked_ids)
+    cands = [c for c in candidate_ids if c not in liked_set]
+    if not cands:
+        return []
+    matrix = vectorized.get_matrix(list(candidate_ids) + list(liked_ids))
+    cols = np.array([matrix.index[c] for c in cands], dtype=np.int64)
+    sims = np.vstack([matrix.similarity_to(like, weights)[cols] for like in liked_ids])
+    agg = vectorized.aggregate_rows(sims, aggregation or SCORE_AGGREGATION)
+    scores = [(c, float(a) * quality.prior(c)) for c, a in zip(cands, agg, strict=True)]
+    scores.sort(key=lambda x: x[1], reverse=True)
     return scores
 
 

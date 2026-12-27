@@ -232,7 +232,9 @@ def _tmdb_genre_names(tmdb_ids: list[int]) -> dict[int, list[str]]:
 def get_titles_and_awards(tmdb_ids: list[int]) -> tuple[dict[int, str], dict[int, dict[str, int]]]:
     """Hebrew titles and prestigious award wins: from the caches, else one query."""
     awards_cached = {tid: quality.cached_awards(tid) for tid in tmdb_ids}
-    if all(a is not None for a in awards_cached.values()) and all(t in features._SERIES_CACHE for t in tmdb_ids):
+    if all(a is not None for a in awards_cached.values()) and all(
+        t in features._SERIES_CACHE for t in tmdb_ids
+    ):
         titles = {tid: get_series_data(tid).get("title_he") for tid in tmdb_ids}
         return {t: v for t, v in titles.items() if v}, {t: a for t, a in awards_cached.items() if a}
     try:
