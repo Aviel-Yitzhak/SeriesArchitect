@@ -45,3 +45,13 @@ def test_add_imdb_adds_only_missing(monkeypatch):
     monkeypatch.setattr(catalog, "_safe_save", lambda data: True)
     assert catalog.add_imdb_most_voted("b", "r", top=10) == 1
     assert executed == [("tt1", 62560)]
+
+
+def test_repair_active_scope_uses_the_active_query(monkeypatch):
+    queries, saved = [], []
+    monkeypatch.setattr(catalog, "fetch_all", lambda q, p=None: queries.append(q) or [(1,), (2,)])
+    monkeypatch.setattr(catalog, "fetch_raw_data", lambda tid: {"tmdb_id": tid})
+    monkeypatch.setattr(catalog, "_safe_save", lambda data: saved.append(data["tmdb_id"]) or True)
+    monkeypatch.setattr(catalog, "API_DELAY_SECONDS", 0)
+    catalog.run_maintenance_repair(scope="active")
+    assert "last_air_date" in queries[0] and sorted(saved) == [1, 2]

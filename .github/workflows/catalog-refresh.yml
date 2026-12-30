@@ -27,7 +27,7 @@ on:
         type: boolean
         default: true
       repair:
-        description: "Re-fetch every stored series first (about 2 hours at 1,500 series)"
+        description: "Re-fetch every stored series first (all of them; the weekly run does only active ones)"
         type: boolean
         default: true
       imdb_top:
@@ -76,9 +76,17 @@ jobs:
 
       - run: pip install -e ".[embeddings]"
 
+      # Weekly: only series still airing or aired in the last year (about a
+      # third of the catalog). First Monday of the month, or a manual run:
+      # everything. The full run took 5.5 hours at 1,560 series.
       - name: Refresh stored series
         if: ${{ github.event_name == 'schedule' || inputs.repair }}
-        run: series-catalog repair
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" -gt 7 ]; then
+            series-catalog repair --scope active
+          else
+            series-catalog repair --scope all
+          fi
 
       - name: Add newly popular series
         run: |

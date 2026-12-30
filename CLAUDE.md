@@ -84,7 +84,7 @@ python -m series_architect.evaluation.benchmark
 - **GitHub Actions**:
   - `ci.yml` runs tests.
   - `keep-alive.yml` pings `/health` every 10 minutes. It fails if the DB is down or the catalog has fewer than 100 series, and the failure emails the owner.
-  - `catalog-refresh.yml` runs weekly (Mondays 02:17 UTC), then rebuilds genres and sub-genres.
+  - `catalog-refresh.yml` runs weekly (Mondays 02:17 UTC): `repair --scope active` (still airing or aired in the last year; `--scope all` on the first Monday of the month), new series, IMDb top 1,000, best-known Hebrew series, embeddings, genres, quality, co-watch. The full run took 5.5 h of its 340-minute timeout on 2026-12-28.
   - `genres-enrich.yml` (manual): rebuild `series_tags`, then quality and low-binge columns. `catalog-audit.yml` and `evaluate.yml` (manual) are read-only reports.
 - **PostHog** (EU, project 402752): [dashboard](https://eu.posthog.com/project/402752/dashboard/1222020). Every insight excludes the owner's own distinct_id `01a27ed5-bf1d-7b4e-abea-6b7d8ffe8aaa`.
 
@@ -111,7 +111,7 @@ If you rename an event, update the dashboard too.
 
 9. **Fifth round (2026-12-26).** Fixed: preload did not select `embedding` (signal was always 0); keywords used 10 arbitrary ids (now IDF over all). Added co-watch (`series_recs`, `calculate_cowatch_similarity`), proportional caps. Eval: seeds' own TMDB lists are blocked (`EVAL_BLOCKED`), but recall is still inflated by co-watch, so read the showcase profiles (`docs/eval/showcase.json`) and `python -m series_architect.evaluation.diagnose`. Flags: `!kwtop10`, `!embzero`, `!embhalf`, `!pcap`, `!cap<N>`; preset `v3` = weights before co-watch. Broad profiles (20 likes) exist but only ~10 get built; raise the attempt count if needed.
 
-10. **Award badges.** `series.major_awards` (jsonb, e.g. {"Emmy": 4, "Golden Globe": 1}) counts Wikidata P166 wins whose award label starts with a prestigious family (`MAJOR_AWARDS` in etl/quality.py; Daytime Emmys and genre awards excluded). The picks screen shows a trophy on the poster and a "Won ..." line in the top pick and the details modal; nothing shows when the column is empty.
+10. **Award badges.** `series.major_awards` (jsonb, e.g. {"Emmy": 4, "Golden Globe": 1}) counts Wikidata P166 wins whose award label starts with a prestigious family (`MAJOR_AWARDS` in etl/quality.py; Daytime Emmys and genre awards excluded). The picks screen shows a trophy on the poster and an "Emmy winner · ..." line (no counts: Wikidata is incomplete) in the top pick and the details modal; nothing shows when the column is empty.
 
 11. **Hidden series.** `series.excluded` (set by etl/quality.py `is_award_show`: award-show keywords, or an awards-style title without a scripted genre) hides award-ceremony broadcasts from every candidate query (`filters.build_filter_query`). Reversible; the eval catalog still includes them.
 

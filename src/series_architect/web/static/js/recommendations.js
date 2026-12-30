@@ -31,11 +31,17 @@ function metaLine(series) {
     return [labels.join(' · '), yearOf(series)].filter(Boolean).join(' · ');
 }
 
-// Prestigious award wins from Wikidata, e.g. "4 Emmys · 1 Golden Globe".
+// Prestigious award wins from Wikidata, e.g. "Emmy winner · Golden Globe winner".
+// No counts: Wikidata's award lists are incomplete (Game of Thrones shows 5
+// Emmys of its 59), so a number would understate; "winner" is always true.
+// Same order as MAJOR_AWARDS in etl/quality.py (jsonb does not keep key order).
+const AWARD_ORDER = ['Emmy', 'Golden Globe', 'BAFTA', 'International Emmy', 'Peabody', 'Israeli TV Academy'];
+
 function awardsText(series) {
-    const awards = series.awards || {};
-    return Object.entries(awards)
-        .map(([name, n]) => `${n} ${name}${n > 1 ? 's' : ''}`)
+    const rank = (name) => (AWARD_ORDER.includes(name) ? AWARD_ORDER.indexOf(name) : 99);
+    return Object.keys(series.awards || {})
+        .sort((a, b) => rank(a) - rank(b))
+        .map((name) => `${name} winner`)
         .join(' · ');
 }
 
@@ -45,7 +51,7 @@ function awardBadge(series) {
     const badge = document.createElement('span');
     badge.className = 'award-badge';
     badge.textContent = '\u{1F3C6}';
-    badge.title = `Won ${text}`;
+    badge.title = text;
     badge.setAttribute('aria-label', `Award winner: ${text}`);
     return badge;
 }
@@ -55,7 +61,7 @@ function awardLine(series) {
     if (!text) return null;
     const line = document.createElement('p');
     line.className = 'award-line';
-    line.textContent = `\u{1F3C6} Won ${text}`;
+    line.textContent = `\u{1F3C6} ${text}`;
     return line;
 }
 
@@ -248,7 +254,7 @@ function openModal(series) {
     document.getElementById('modal-overview').textContent = series.overview || 'No summary available yet.';
     const awardsEl = document.getElementById('modal-awards');
     const awards = awardsText(series);
-    awardsEl.textContent = awards ? `\u{1F3C6} Won ${awards}` : '';
+    awardsEl.textContent = awards ? `\u{1F3C6} ${awards}` : '';
     awardsEl.hidden = !awards;
 
     const modal = document.getElementById('series-modal');

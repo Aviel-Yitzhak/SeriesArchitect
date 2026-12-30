@@ -3,6 +3,7 @@
 import argparse
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from series_architect import db
 from series_architect.db import fetch_all
@@ -78,38 +79,45 @@ def add_imdb_most_voted(basics_path, ratings_path, top=1000):
     return added
 
 
-def run_maintenance_repair():
-    """
-    Iterates over all existing series in the database and updates them via TMDB.
-    Essential for fixing data bugs (e.g., missing countries) and updating series status.
-    """
-    logger.info("Starting maintenance repair")
+# Series whose data still changes: still airing, or aired in the last year.
+ACTIVE_SERIES_QUERY = """
+    SELECT tmdb_id FROM series
+    WHERE status IS NULL OR status NOT IN ('Ended', 'Canceled')
+       OR last_air_date IS NULL OR last_air_date >= CURRENT_DATE - INTERVAL '1 year'
+"""
+REPAIR_WORKERS = 4
 
-    # 1. Fetch all existing IDs from DB
-    query = "SELECT tmdb_id FROM series"
-    rows = fetch_all(query)
 
+def run_maintenance_repair(scope="all"):
+    """
+    Re-fetch stored series from TMDB and save them again, so data fixes and
+    status changes reach every row.
+
+    scope "active" re-fetches only series that are still airing or aired in
+    the last year (the weekly run); "all" re-fetches everything (monthly).
+    TMDB calls run in a few threads; saves stay in this thread.
+    """
+    logger.info("Starting maintenance repair (scope: %s)", scope)
+    rows = fetch_all(ACTIVE_SERIES_QUERY if scope == "active" else "SELECT tmdb_id FROM series")
     if not rows:
-        logger.info("Database is empty. Nothing to repair.")
+        logger.info("Nothing to repair.")
         return
 
-    total = len(rows)
-    logger.info("Found %d series in database", total)
+    ids = [r[0] for r in rows]
+    total = len(ids)
+    logger.info("Found %d series to refresh", total)
 
-    for i, row in enumerate(rows):
-        tmdb_id = row[0]
-
-        # Log progress every 10 items to avoid clutter
-        if i % 10 == 0:
-            logger.info("Processing %d/%d", i, total)
-
-        # 2. Re-fetch and Save
-        # This forces the ETL to re-process and apply all current logic fixes
+    def fetch(tmdb_id):
         data = fetch_raw_data(tmdb_id)
-        if data:
-            _safe_save(data)
-
         time.sleep(API_DELAY_SECONDS)
+        return data
+
+    with ThreadPoolExecutor(max_workers=REPAIR_WORKERS) as pool:
+        for i, data in enumerate(pool.map(fetch, ids)):
+            if i % 50 == 0:
+                logger.info("Processing %d/%d", i, total)
+            if data:
+                _safe_save(data)
 
     logger.info("Maintenance complete")
 
@@ -137,7 +145,8 @@ def main() -> None:
     imdb.add_argument("--basics", required=True, help="IMDb title.basics.tsv.gz")
     imdb.add_argument("--ratings", required=True, help="IMDb title.ratings.tsv.gz")
     imdb.add_argument("--top", type=int, default=1000)
-    sub.add_parser("repair", help="Re-fetch every series already in the database")
+    repair = sub.add_parser("repair", help="Re-fetch series already in the database")
+    repair.add_argument("--scope", choices=["all", "active"], default="all")
     args = parser.parse_args()
 
     configure_logging()
@@ -146,7 +155,7 @@ def main() -> None:
     elif args.command == "add-imdb":
         add_imdb_most_voted(args.basics, args.ratings, top=args.top)
     else:
-        run_maintenance_repair()
+        run_maintenance_repair(scope=args.scope)
 
 
 if __name__ == "__main__":
