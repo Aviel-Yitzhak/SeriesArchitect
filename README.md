@@ -25,9 +25,9 @@ People in Israel who watch series on more than one service, know what they like,
 
 ![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
 
-![Recommendations: a top pick and 14 more](docs/screenshots/recommendations.jpg)
+![Recommendations: a top pick and 14 more; a trophy marks award winners](docs/screenshots/recommendations.jpg)
 
-Under the hood, every series in the catalog (currently 794) is compared with each series you liked, on ten signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
+Under the hood, every series in the catalog (currently 1,567) is compared with each series you liked, on ten signals. A candidate's score is half its average similarity to your likes and half its similarity to the 3 closest ones.
 
 | Signal | Weight | Why it's there |
 | --- | --- | --- |
