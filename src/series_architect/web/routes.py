@@ -11,7 +11,12 @@ from series_architect import db
 from series_architect.posthog_logs import get_export_logger
 from series_architect.recommender import filters as filter_engine
 from series_architect.recommender import service
-from series_architect.recommender.constants import GENRE_CATEGORIES, RATING_DISLIKE, RATING_LIKE
+from series_architect.recommender.constants import (
+    GENRE_CATEGORIES,
+    RATING_DISLIKE,
+    RATING_LIKE,
+    RATING_SUPER_LIKE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -234,12 +239,16 @@ def parse_filters(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def parse_ratings(raw: Any) -> dict[str, int] | None:
-    """Validate ``{tmdb_id: 1 | -1}``; return None if malformed."""
+    """Validate ``{tmdb_id: 1 | 2 | -1}`` (like, super like, dislike); return None if malformed."""
     if not isinstance(raw, dict):
         return None
     ratings: dict[str, int] = {}
     for key, value in raw.items():
-        if not str(key).isdigit() or type(value) is not int or value not in (RATING_LIKE, RATING_DISLIKE):
+        if (
+            not str(key).isdigit()
+            or type(value) is not int
+            or value not in (RATING_LIKE, RATING_SUPER_LIKE, RATING_DISLIKE)
+        ):
             return None
         ratings[str(key)] = value
     return ratings

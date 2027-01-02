@@ -20,7 +20,7 @@ People in Israel who watch series on more than one service, know what they like,
 ## How it works
 
 1. **Narrow it down (optional).** Filter chips for language (English, Hebrew, Spanish, Japanese, Other), decade and genre stay pinned while you scroll.
-2. **Rate what you know.** Thumbs up (green) or down (red) on series you've watched. A progress bar tracks your likes.
+2. **Rate what you know.** Thumbs up (green) or down (red) on series you've watched, or a gold star for an all-time favourite. A star counts as a like toward the 10, and weighs three times as much in the picks. A progress bar tracks your likes.
 3. **Get 15 picks.** The top pick gets a card of its own, and every pick opens a details window.
 
 ![Rating screen: like or dislike series you know](docs/screenshots/rate.jpg)
@@ -197,6 +197,7 @@ On the Israeli showcase, Israeli shows now lead (Unchained, When Heroes Fly, Sha
 | **Quality and binge-ability nudge the ranking, never filter** | Acclaimed, binge-able shows are what most visitors are looking for | Lesser-known and Hebrew shows have fewer awards on record, so they gain less from the boost |
 | **Co-watching as the strongest signal** | It is the only signal that separates a prestige drama from a look-alike procedural | It depends on TMDB's recommendation quality, and it inflates our offline metric, so picks are also judged by hand on fixed profiles |
 | **Variety capped by the share of your likes** | Varied likes should get varied picks; a single-taste profile is not limited | A less similar show can replace a more similar one |
+| **A super like (gold star) weighs 3x a like, with no limit** | Ten equal likes can't say "this one is my favourite". The star lets the strongest taste lead | On mixed profiles it trades variety for focus: 3x moved hidden shows of the starred taste from 2.55 to 3.42 of 15, and cut the other taste from 2.65 to 1.28 (overall recall 36.3% → 32.8%). 2x gave nearly the same gain (3.37) with a smaller loss (1.72). Unlimited stars that cover every like change nothing |
 | **Dislikes exclude rather than subtract** | One strong "no" ("never show me sitcoms") is clearer as a filter than as a small penalty | Can over-exclude near neighbors of a single dislike |
 | **Israeli streaming availability in the catalog** | Knowing *where* to watch is half of deciding *what* to watch | Availability data is collected but not yet shown (see roadmap) |
 
@@ -294,6 +295,7 @@ python -m series_architect.evaluation.benchmark   # compare with TMDB "similar"
 
 | Date | Change |
 | --- | --- |
+| 2027-01-02 | Super like: a gold star between like and dislike on the rating page. Counts as a like toward the 10 and weighs 3x in scoring (`RATING_SUPER_LIKE = 2`, `SUPER_LIKE_WEIGHT = 3`). The offline eval reports how far stars pull mixed profiles toward the starred taste. |
 | 2026-12-30 | Weekly refresh re-fetches only active series (still airing or aired in the last year), with 4 parallel TMDB fetchers; a full refresh runs on the first Monday of the month. The full weekly run had reached 5.5 of its 5.7-hour limit. Award line shows "Emmy winner" without counts. |
 | 2026-12-27 | Speed: picks for a 19-like profile went from 15.6 s on the live site to well under a second of compute. Vectorized scoring (numpy), a cached IDF maximum, enrichment from memory, and a background cache warm-up. |
 | 2026-12-27 | Quality boost relative to language (half raw score, half percentile within the series' language): Hebrew share of picks for Hebrew-seeded profiles 6% → 11%. |

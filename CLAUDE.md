@@ -27,6 +27,7 @@ The plan, by week (as of 2026-12-17):
 | 10 likes before recommendations (UI) | Weak profiles give weak picks. Hypothesis to test: this drives people away |
 | Dislikes exclude look-alikes (similarity ≥ 0.7), not just penalise | One strong "no" is clearer as a filter |
 | No score or "Top N%" shown on picks | Raw scores sit in 0.28–0.37; percentiles read "Top 1%" on almost every card. The API still returns `match_percentile` |
+| Super like (gold star) = 3x a like, unlimited, counts toward the 10 | Owner's choice (2027-01-02). Eval on mixed profiles: starred taste 2.55 → 3.42 hits of 15, other taste 2.65 → 1.28 |
 | No like/dislike on picks | Kept the picks screen simple. Main metric is now "opened a pick" |
 | Landing and How it works fit one screen; picks fit one screen on desktop | Owner's design requirement |
 | Like is green, dislike red; interface in English | Owner's choices |
@@ -90,7 +91,7 @@ python -m series_architect.evaluation.benchmark
 
 ## Analytics events (browser, `track()` in `_analytics.html`)
 
-`landing_viewed`, `landing_cta_clicked`, `how_it_works_viewed`, `rate_viewed`, `filter_menu_opened`, `filters_applied`, `series_rated` (`likes_count`, `ratings_count`), `rating_threshold_reached`, `series_details_opened`, `recommendations_viewed`, `recommendation_opened` (`position`).
+`landing_viewed`, `landing_cta_clicked`, `how_it_works_viewed`, `rate_viewed`, `filter_menu_opened`, `filters_applied`, `series_rated` (`rating`: 1 like, 2 super like, -1 dislike, 0 removed; `likes_count` includes super likes; `ratings_count`), `rating_threshold_reached`, `series_details_opened`, `recommendations_viewed`, `recommendation_opened` (`position`).
 
 - **Main metric:** the share of visitors who saw their picks and opened at least one.
 - **Funnel:** landing → rate → first rating → 10 likes → picks → opened a pick.
