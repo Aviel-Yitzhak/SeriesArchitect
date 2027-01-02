@@ -97,3 +97,13 @@ def test_diversify_gives_each_taste_a_share():
     assert len(top) == 8
     assert any(c > 100 for c, _ in top)  # the minority taste is represented
     assert sum(c < 100 for c, _ in top) > sum(c > 100 for c, _ in top)
+
+
+def test_super_like_counts_three_times_and_as_a_like():
+    from series_architect.recommender.constants import RATING_SUPER_LIKE, SUPER_LIKE_WEIGHT
+
+    profile = similarity.build_user_profile([(1, RATING_SUPER_LIKE), (2, 1), (3, -1)])
+    assert profile["liked_ids"].count(1) == SUPER_LIKE_WEIGHT == 3
+    assert profile["liked_ids"].count(2) == 1 and profile["super_ids"] == [1]
+    ratings = [(i, 1) for i in range(4)] + [(9, RATING_SUPER_LIKE)] + [(i, -1) for i in range(10, 15)]
+    assert similarity.validate_user_ratings(ratings) == (True, None)

@@ -1,10 +1,11 @@
 /**
  * Series Architect - Rating page
- * Filter chips, the series grid and like/dislike ratings.
+ * Filter chips, the series grid and like / super like / dislike ratings.
  */
 
 const ICONS = {
     like: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18 21H7"/></svg>',
+    super: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.6 1-4.8 4.6 1.1 6.5L12 17.4l-5.9 3.1 1.1-6.5-4.8-4.6 6.6-1z"/></svg>',
     dislike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V3h3v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4.5a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 6 3h11"/></svg>'
 };
 
@@ -280,8 +281,11 @@ function createSeriesCard(series) {
 
     const row = document.createElement('div');
     row.className = 'vote-row';
-    row.appendChild(voteButton('like', `Like ${series.title}`, () => rateSeries(series.tmdb_id, 1)));
-    row.appendChild(voteButton('dislike', `Dislike ${series.title}`, () => rateSeries(series.tmdb_id, -1)));
+    row.appendChild(voteButton('like', `Like ${series.title}`, () => rateSeries(series.tmdb_id, LIKE)));
+    row.appendChild(
+        voteButton('super', `Super like: one of my favourites (${series.title})`, () => rateSeries(series.tmdb_id, SUPER))
+    );
+    row.appendChild(voteButton('dislike', `Dislike ${series.title}`, () => rateSeries(series.tmdb_id, DISLIKE)));
 
     const open = document.createElement('button');
     open.type = 'button';
@@ -306,15 +310,30 @@ function voteButton(kind, label, onClick) {
     return btn;
 }
 
+// Ratings: 1 like, 2 super like (a favourite, counts 3x in the picks), -1 dislike.
+const LIKE = 1;
+const SUPER = 2;
+const DISLIKE = -1;
+const VOTE_VALUES = { like: LIKE, super: SUPER, dislike: DISLIKE };
+
+function isLike(rating) {
+    return rating === LIKE || rating === SUPER;
+}
+
+function paintVotes(buttons, rating) {
+    buttons.forEach(btn => {
+        const kind = Object.keys(VOTE_VALUES).find(k => btn.classList.contains(k));
+        const on = VOTE_VALUES[kind] === rating;
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+
 function paintCard(card, rating) {
-    const like = card.querySelector('.vote.like');
-    const dislike = card.querySelector('.vote.dislike');
-    card.classList.toggle('liked', rating === 1);
-    card.classList.toggle('disliked', rating === -1);
-    like.classList.toggle('selected', rating === 1);
-    dislike.classList.toggle('selected', rating === -1);
-    like.setAttribute('aria-pressed', rating === 1 ? 'true' : 'false');
-    dislike.setAttribute('aria-pressed', rating === -1 ? 'true' : 'false');
+    card.classList.toggle('liked', isLike(rating));
+    card.classList.toggle('super-liked', rating === SUPER);
+    card.classList.toggle('disliked', rating === DISLIKE);
+    paintVotes(card.querySelectorAll('.vote'), rating);
 }
 
 /* ---------- Ratings ---------- */
@@ -326,7 +345,7 @@ function rateSeries(tmdbId, rating) {
         delete state.likedSeriesCache[tmdbId];
     } else {
         state.ratings[tmdbId] = rating;
-        if (rating === 1) {
+        if (isLike(rating)) {
             if (!state.likedOrder.includes(tmdbId)) state.likedOrder.push(tmdbId);
             const series = state.allSeries.find(s => s.tmdb_id === tmdbId);
             if (series) state.likedSeriesCache[tmdbId] = series;
@@ -352,8 +371,9 @@ function rateSeries(tmdbId, rating) {
     updateThumbnails();
 }
 
+// A super like is also a like: it counts toward the 10 needed.
 function likesCount() {
-    return Object.values(state.ratings).filter(r => r === 1).length;
+    return Object.values(state.ratings).filter(isLike).length;
 }
 
 function updateProgress() {
@@ -388,7 +408,7 @@ function updateThumbnails() {
         .filter(Boolean)
         .map(series => {
             const thumb = document.createElement('div');
-            thumb.className = 'thumb';
+            thumb.className = state.ratings[series.tmdb_id] === SUPER ? 'thumb super' : 'thumb';
             if (series.poster) {
                 const img = document.createElement('img');
                 img.src = series.poster;
@@ -399,7 +419,8 @@ function updateThumbnails() {
             remove.type = 'button';
             remove.textContent = '×';
             remove.setAttribute('aria-label', `Remove like: ${series.title}`);
-            remove.addEventListener('click', () => rateSeries(series.tmdb_id, 1));
+            // Same rating again = remove it (works for a like and a super like)
+            remove.addEventListener('click', () => rateSeries(series.tmdb_id, state.ratings[series.tmdb_id]));
             thumb.appendChild(remove);
             return thumb;
         });
@@ -454,8 +475,9 @@ function openDetails(series) {
 
     const actions = document.getElementById('modal-actions');
     actions.replaceChildren(
-        modalVote('like', 'Liked it', () => rateSeries(series.tmdb_id, 1)),
-        modalVote('dislike', 'Not for me', () => rateSeries(series.tmdb_id, -1))
+        modalVote('like', 'Liked it', () => rateSeries(series.tmdb_id, LIKE)),
+        modalVote('super', 'A favourite', () => rateSeries(series.tmdb_id, SUPER)),
+        modalVote('dislike', 'Not for me', () => rateSeries(series.tmdb_id, DISLIKE))
     );
     paintModalButtons(series.tmdb_id);
 
@@ -513,12 +535,7 @@ function modalVote(kind, text, onClick) {
 
 function paintModalButtons(tmdbId) {
     if (tmdbId !== modalTmdbId) return;
-    const rating = state.ratings[tmdbId];
-    document.querySelectorAll('#modal-actions .vote').forEach(btn => {
-        const on = btn.classList.contains('like') ? rating === 1 : rating === -1;
-        btn.classList.toggle('selected', on);
-        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    paintVotes(document.querySelectorAll('#modal-actions .vote'), state.ratings[tmdbId]);
 }
 
 function closeDetails() {

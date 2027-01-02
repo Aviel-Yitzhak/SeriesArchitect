@@ -38,6 +38,8 @@ assert abs(_TOTAL_WEIGHT - 1.0) < 0.001, f"Weights must sum to 1.0, got {_TOTAL_
 # =====================================
 RATING_LIKE = 1
 RATING_DISLIKE = -1
+RATING_SUPER_LIKE = 2  # "one of my favourites": a like that counts more
+SUPER_LIKE_WEIGHT = 3  # a super like counts as this many likes in scoring
 
 MIN_LIKES = 5  # Minimum number of likes required
 MIN_TOTAL_RATINGS = 10  # Minimum total ratings (likes + dislikes)

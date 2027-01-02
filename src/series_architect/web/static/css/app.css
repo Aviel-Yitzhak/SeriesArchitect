@@ -153,9 +153,15 @@ a:hover { color: var(--accent-hover); }
 .vote svg { width: 20px; height: 20px; flex: none; }
 .vote.like.selected { background: var(--like); border-color: var(--like); color: var(--like-ink); }
 .vote.dislike.selected { background: var(--dislike); border-color: var(--dislike); color: var(--dislike-ink); }
+/* Super like: a favourite, in the site's gold. Narrower than like/dislike on cards. */
+.vote-row .vote.super { flex: 0 0 44px; }
+.vote.super:hover { border-color: var(--accent); color: var(--accent); }
+.vote.super.selected { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.vote.super.selected svg { fill: currentColor; }
 .vote-pill { border-radius: 999px; padding: 0 20px; flex: 0 0 auto; min-height: 48px; }
 
 .series-card.liked .poster { outline-color: var(--like); }
+.series-card.super-liked .poster { outline-color: var(--accent); }
 .series-card.disliked .poster { outline-color: var(--dislike); opacity: 0.55; }
 
 .empty-state { grid-column: 1 / -1; padding: 64px 0; text-align: center; color: var(--muted); }
@@ -351,4 +357,4 @@ a:hover { color: var(--accent-hover); }
 .privacy a { color: var(--accent); }
 .privacy-lede { font-size: 1.05rem; }
 .privacy-updated { margin-top: 24px; font-size: 0.85rem; }
-
+.thumb.super { outline-color: var(--accent); }

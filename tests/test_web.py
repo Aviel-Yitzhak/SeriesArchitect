@@ -42,7 +42,7 @@ def test_parse_filters_empty():
     ("raw", "expected"),
     [
         ({"1396": 1, "1668": -1}, {"1396": 1, "1668": -1}),
-        ({"1396": 2}, None),
+        ({"1396": 3}, None),
         ({"abc": 1}, None),
         ({"1396": True}, None),
         (["1396"], None),
@@ -174,3 +174,8 @@ def test_privacy_page(client):
     response = client.get("/privacy")
     assert response.status_code == 200
     assert b"PostHog" in response.data and b"session cookie" in response.data
+
+
+def test_parse_ratings_accepts_super_likes():
+    assert routes.parse_ratings({"1": 2, "2": 1, "3": -1}) == {"1": 2, "2": 1, "3": -1}
+    assert routes.parse_ratings({"1": 3}) is None

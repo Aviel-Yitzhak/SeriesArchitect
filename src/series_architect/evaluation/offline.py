@@ -212,7 +212,9 @@ def build_profiles(groups: dict[int, list[int]]) -> list[dict]:
         ta = [x for x in groups[a][half:] if x not in likes]
         tb = [x for x in groups[b][half:] if x not in likes]
         if ta and tb:
-            profiles.append({"kind": "mixed", "seeds": [a, b], "likes": likes, "targets": [ta, tb]})
+            profiles.append(
+                {"kind": "mixed", "seeds": [a, b], "likes": likes, "likes_a": likes_a, "targets": [ta, tb]}
+            )
 
     # Broad taste: four seeds with four different primary genres, 5 likes each,
     # like a visitor who likes 20 varied shows.
@@ -552,6 +554,37 @@ def _title(tmdb_id: int) -> str | None:
     return (get_series_data(tmdb_id) or {}).get("title_en")
 
 
+SUPER_LIKE_WEIGHTS = (1, 2, 3)
+
+
+def super_like_shift(profiles, catalog, sim, method, prior=(None, None), proportional=True) -> str:
+    """Mixed profiles with taste A's 5 likes super-liked (counted w times).
+
+    How many of the 15 picks come from each taste's hidden shows, for w = 1
+    (plain likes), 2 and 3. A super like should pull the picks toward A
+    without losing B.
+    """
+    rows = ["| Super-like weight | Taste A hits in top 15 | Taste B hits | Recall (both) | Profiles |"]
+    rows.append("| --- | --- | --- | --- | --- |")
+    mixed = [p for p in profiles if p["kind"] == "mixed" and p.get("likes_a")]
+    for w in SUPER_LIKE_WEIGHTS:
+        hits_a, hits_b, recalls = [], [], []
+        for p in mixed:
+            rest = [x for x in p["likes"] if x not in p["likes_a"]]
+            likes = p["likes_a"] * w + rest
+            ranked = rank(likes, catalog, sim, method, prior)
+            top = top_of(ranked, proportional_caps(likes, TOP_N) if proportional else None)
+            ta, tb = set(p["targets"][0]), set(p["targets"][1])
+            hits_a.append(sum(c in ta for c in top))
+            hits_b.append(sum(c in tb for c in top))
+            recalls.append((hits_a[-1] + hits_b[-1]) / min(len(ta | tb), TOP_N))
+        n = len(mixed) or 1
+        rows.append(
+            f"| {w} | {sum(hits_a) / n:.2f} | {sum(hits_b) / n:.2f} | {sum(recalls) / n:.1%} | {len(mixed)} |"
+        )
+    return "\n".join(rows)
+
+
 def _parse_prior(spec: str) -> tuple[float | None, float | None]:
     """'q0.1b0.15' -> (0.1, 0.15); '' -> production values; 'q0b0' -> no prior."""
     if not spec:
@@ -651,6 +684,10 @@ def main():
         logger.info("%s done in %.0fs", variant, time.time() - started)
 
     table = to_markdown(results)
+    default_sim = next(iter(sims.values()))
+    table += "\n\n### Super likes (mixed profiles, first variant)\n\n" + super_like_shift(
+        profiles, catalog, default_sim, "blend50"
+    )
     for name, by_variant in showcase_out.items():
         table += f"\n\n### Showcase: {name}\n\n" + "\n".join(
             f"- **{label}**: " + "; ".join(titles) for label, titles in by_variant.items()

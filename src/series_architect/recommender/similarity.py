@@ -17,8 +17,10 @@ from series_architect.recommender.constants import (
     MIN_TOTAL_RATINGS,
     RATING_DISLIKE,
     RATING_LIKE,
+    RATING_SUPER_LIKE,
     SCORE_AGGREGATION,
     SUBGENRE_CAP,
+    SUPER_LIKE_WEIGHT,
     USE_VECTORIZED,
 )
 from series_architect.recommender.features import (
@@ -58,6 +60,7 @@ def build_user_profile(user_ratings, weights=None):
     liked_ids = []
     disliked_ids = []
     anchor_ids = []
+    super_ids = []
 
     for rating_tuple in user_ratings:
         # Handle both (tmdb_id, rating) and (tmdb_id, rating, is_anchor)
@@ -67,7 +70,12 @@ def build_user_profile(user_ratings, weights=None):
         else:
             tmdb_id, rating, is_anchor = rating_tuple
 
-        if rating == RATING_LIKE:
+        if rating == RATING_SUPER_LIKE:
+            # A favourite counts SUPER_LIKE_WEIGHT times in the mean and can
+            # fill the top-3 part of blend50 on its own.
+            liked_ids.extend([tmdb_id] * SUPER_LIKE_WEIGHT)
+            super_ids.append(tmdb_id)
+        elif rating == RATING_LIKE:
             liked_ids.append(tmdb_id)
             if is_anchor:
                 anchor_ids.append(tmdb_id)
@@ -88,6 +96,7 @@ def build_user_profile(user_ratings, weights=None):
         "liked_ids": liked_ids,  # May contain duplicates for anchors
         "disliked_ids": disliked_ids,
         "anchor_ids": anchor_ids,
+        "super_ids": super_ids,
     }
 
 
@@ -105,7 +114,7 @@ def validate_user_ratings(user_ratings):
         return False, "No ratings provided"
 
     # Count likes and dislikes
-    likes = sum(1 for r in user_ratings if r[1] == RATING_LIKE)
+    likes = sum(1 for r in user_ratings if r[1] in (RATING_LIKE, RATING_SUPER_LIKE))
     dislikes = sum(1 for r in user_ratings if r[1] == RATING_DISLIKE)
     total = likes + dislikes
 
